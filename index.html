@@ -55,7 +55,8 @@ footer{color:var(--muted);text-align:center;padding:26px 16px;line-height:1.6}
 .mitreGrid{display:flex;flex-wrap:wrap;gap:6px}
 .mitreGrid button{font-size:12px;padding:7px 10px}
 textarea{width:100%;background:#070b18;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:ui-monospace,Consolas,monospace;font-size:12px}
-@media(max-width:860px){.hero{max-height:150px;object-fit:cover}.arena,.grid2{grid-template-columns:1fr}.scoreboard{grid-template-columns:1fr 1fr}.vs{display:none}.big{font-size:42px}}
+#tier2[hidden]{display:none}button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:860px){header{padding:12px 14px 0}.hero{width:min(340px,78vw);max-height:96px;object-fit:cover;margin-bottom:8px;border-radius:12px}h1{font-size:clamp(24px,7vw,34px)}.sub{font-size:13.5px;line-height:1.45;margin-top:6px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.wrap{padding:10px 12px}.controls{margin:10px 0;gap:8px}.arena,.grid2{grid-template-columns:1fr}.scoreboard{grid-template-columns:1fr 1fr}.vs{display:none}.big{font-size:42px}}
 </style>
 </head>
 <body>
@@ -125,7 +126,7 @@ textarea{width:100%;background:#070b18;color:var(--text);border:1px solid var(--
  <article class="card"><h3 style="color:var(--amber)">🎛️ DETECTION TUNING LAB</h3><label>Alert threshold <input id="threshold" type="range" min="20" max="80" value="42"> <b id="thresholdVal">42</b></label><pre id="tuningOut">Move the slider: precision vs recall, measured over 200 seeds.</pre></article>
 </section>
 <section class="grid2">
- <article class="card"><h3 style="color:var(--red)">🔎 TIER-2 INVESTIGATION</h3><div id="tier2" style="display:grid;gap:10px"></div><button id="scoreTier2">Score investigation</button><pre id="tier2Out">Finish a match, then investigate like Tier-2.</pre></article>
+ <article class="card"><h3 style="color:var(--red)">🔎 TIER-2 INVESTIGATION</h3><p id="tier2Locked" class="muted">🔒 Locked — run a match to the last round to unlock the Tier-2 investigation.</p><div id="tier2" hidden style="display:grid;gap:10px"></div><button id="scoreTier2" disabled>Score investigation</button><pre id="tier2Out">Finish a match, then investigate like Tier-2.</pre></article>
  <article class="card"><h3 style="color:var(--blue)">👥 TWO-PLAYER + 🏆 LEADERBOARD</h3>
  <p class="muted">Pass-and-play: Red picks aggression, Blue picks containment above.</p>
  <button data-red="stealth">Red: Stealth</button> <button data-red="balanced">Red: Balanced</button> <button data-red="loud">Red: Loud</button>
@@ -166,7 +167,7 @@ function build() {
   $("tier2Out").textContent="Finish a match, then investigate like Tier-2.";
   document.querySelectorAll(".node").forEach(n=>n.classList.remove("hit","defended"));
   $("report").textContent = "Finish the match to export the full incident report.";
-  if (window.__renderTier2) window.__renderTier2();
+  resetTier2();
 }
 function render(red, blue, risk, round) {
   $("redScore").textContent = red; $("blueScore").textContent = blue;
@@ -212,6 +213,7 @@ function show(i) {
   document.querySelectorAll(".event").forEach((el, j) => { el.classList.toggle("active", j === i);
     if (j <= i) { const ev=match.events[j]; el.innerHTML=`<span>Round ${ev.round}</span><span><b>${ev.technique}</b> ${ev.name}<br><span class="muted">${ev.tactic}</span></span><b class="${ev.verdict}">${ev.verdict}</b>`; } });
   if (i === match.events.length - 1) {
+    renderTier2();
     $("report").textContent = incidentReport(match);
     $("redNote").textContent = match.winner === "RED" ? "Red wins this match" : "Adaptive adversary";
     $("blueNote").textContent = match.winner === "BLUE" ? `Blue wins · detection ${match.detectionRate}% · containment ${match.containmentRate}%` : `Detection ${match.detectionRate}% · containment ${match.containmentRate}%`;
@@ -255,9 +257,13 @@ function tuning(){const t=Number($("threshold").value); $("thresholdVal").textCo
   const r=tuningLab($("scenario").value,t,200);
   $("tuningOut").textContent=`Threshold ${t}: recall ${r.recall}% · precision ${r.precision}% · false-positive rate ${r.falsePositiveRate}%\nTP ${r.tp} FN ${r.fn} FP ${r.fp} TN ${r.tn} (200 seeds + benign baseline)`;}
 $("threshold").addEventListener("input",tuning); tuning();
-window.__renderTier2=function renderTier2(){const inv=tier2Investigation(match);
-  $("tier2").innerHTML=inv.questions.map((q,qi)=>`<div><b>${q.question}</b><br>`+q.options.map((o,oi)=>`<label style="display:block"><input type="radio" name="t2-${qi}" value="${oi}"> ${o}</label>`).join("")+"</div>").join("");}
-$("scoreTier2").addEventListener("click",()=>{const ans=[0,1,2,3].map(i=>{const el=document.querySelector(`input[name="t2-${i}"]:checked`);return el?Number(el.value):-1;});
+function resetTier2(){const box=$("tier2");box.innerHTML="";box.hidden=true;
+  $("tier2Locked").hidden=false;$("scoreTier2").disabled=true;
+  $("tier2Out").textContent="Finish a match, then investigate like Tier-2.";}
+function renderTier2(){const inv=tier2Investigation(match);
+  $("tier2").innerHTML=inv.questions.map((q,qi)=>`<div><b>${q.question}</b><br>`+q.options.map((o,oi)=>`<label style="display:block"><input type="radio" name="t2-${qi}" value="${oi}"> ${o}</label>`).join("")+"</div>").join("");
+  $("tier2").hidden=false;$("tier2Locked").hidden=true;$("scoreTier2").disabled=false;}
+$("scoreTier2").addEventListener("click",()=>{if(idx<match.events.length-1){$("tier2Out").textContent="Locked — finish the match first.";return;}const ans=[0,1,2,3].map(i=>{const el=document.querySelector(`input[name="t2-${i}"]:checked`);return el?Number(el.value):-1;});
   const r=scoreTier2(match,ans); $("tier2Out").textContent=`${r.correct}/${r.total} correct · score ${r.score}/100\n${r.verdict}`;});
 document.querySelectorAll("[data-red]").forEach(b=>b.addEventListener("click",()=>{
   const e=match.events[Math.max(0,idx)]; const dec=decisions.find(d=>d.round===e.round);

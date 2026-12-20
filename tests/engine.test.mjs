@@ -167,8 +167,42 @@ test("mobile QA regressions: no spoiler, full reset, hero cap, empty name", () =
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   assert.ok(html.includes("Not revealed yet"), "timeline masked before Run");
   assert.ok(!html.includes('value="Shaked"'), "name not prefilled");
-  assert.ok(html.includes(".hero{max-height:150px"), "hero capped on mobile");
+  assert.ok(html.includes("max-height:96px"), "hero capped on mobile");
   assert.ok(html.includes('$("redNote").textContent="Adaptive adversary"'), "winner note reset");
   assert.ok(html.includes('$("telemetry").textContent="Awaiting first event'), "telemetry reset");
   assert.ok(html.includes('$("choices").innerHTML=""'), "choices reset");
+});
+
+test("tier-2 spoiler regression: locked until final round, reset on rebuild", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  // Initial markup: no questions rendered, box hidden, score disabled, lock note shown
+  assert.match(html, /id="tier2Locked"/);
+  assert.match(html, /id="tier2" hidden/);
+  assert.match(html, /id="scoreTier2" disabled/);
+  assert.ok(html.includes("#tier2[hidden]{display:none}"), "hidden wins over inline grid");
+  // build() (load / new random / scenario / seed / difficulty) resets, never renders
+  const build = html.slice(html.indexOf("function build()"), html.indexOf("function render("));
+  assert.ok(build.includes("resetTier2();"), "build resets tier-2");
+  assert.ok(!build.includes("renderTier2"), "build must not render tier-2 findings");
+  assert.ok(!html.includes("__renderTier2"), "no window render hack left");
+  // renderTier2 is called exactly once outside its definition: at the final round in show()
+  const calls = [...html.matchAll(/(?<!function )(?<!reset)renderTier2\(\)/g)];
+  assert.equal(calls.length, 1, `expected 1 renderTier2 call site, got ${calls.length}`);
+  const show = html.slice(html.indexOf("function show(i)"), html.indexOf("function stop()"));
+  assert.ok(show.indexOf("renderTier2();") > show.indexOf("i === match.events.length - 1"),
+    "tier-2 unlocks only on the last round");
+  // reset clears answers and re-locks scoring; scoring is guarded while locked
+  const reset = html.slice(html.indexOf("function resetTier2()"), html.indexOf("function renderTier2()"));
+  assert.ok(reset.includes('box.innerHTML=""') && reset.includes("box.hidden=true"));
+  assert.ok(reset.includes('$("scoreTier2").disabled=true'));
+  assert.ok(html.includes("if(idx<match.events.length-1)"), "score guarded before finish");
+});
+test("mobile hero regression: compact header so the game is above the fold", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const media = html.slice(html.indexOf("@media(max-width:860px)"));
+  assert.ok(media.includes("header{padding:12px 14px 0}"), "compact header padding");
+  assert.ok(media.includes("width:min(340px,78vw)"), "hero banner shrunk");
+  assert.ok(media.includes("max-height:96px"), "hero height capped well under a screen");
+  assert.ok(media.includes("-webkit-line-clamp:3"), "intro text clamped to 3 lines");
+  assert.ok(media.includes("font-size:clamp(24px,7vw,34px)"), "smaller mobile title");
 });

@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.1.1
+- Fix Tier-2 spoiler: investigation questions/findings stay locked and hidden until the match is run to the last round; reset on new random match, scenario, seed and difficulty change (score button disabled while locked)
+- Fix mobile hero: banner capped at 96px, smaller title, intro clamped to 3 lines on small screens so the game controls are visible without a long scroll
+- Regression tests for the Tier-2 lock/reset wiring and the mobile hero cap
+
 ## 3.1.0
 - Fix repeated identical matches: fresh random seed on load, scenario change, reset and every new run
 - Seeded per-round attack variants, host/event/window/source observables, wider stealth/impact/confidence variation
