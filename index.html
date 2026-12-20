@@ -45,6 +45,16 @@ button{cursor:pointer;font-weight:650}button:hover{border-color:var(--blue)}butt
 pre{white-space:pre-wrap;word-break:break-word;background:#070b18;border:1px solid var(--line);border-radius:12px;padding:14px;font-size:13px;line-height:1.5;overflow:auto}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
 footer{color:var(--muted);text-align:center;padding:26px 16px;line-height:1.6}
+.battlebar{height:22px;border-radius:99px;overflow:hidden;display:flex;border:1px solid var(--line);margin:10px 0;background:#1a2342}
+#battleRed{background:linear-gradient(90deg,#8f1030,var(--red));transition:width .8s cubic-bezier(.2,.9,.3,1.4)}
+#battleBlue{background:linear-gradient(90deg,var(--blue),#0b5f80);transition:width .8s cubic-bezier(.2,.9,.3,1.4)}
+@keyframes pop{0%{transform:scale(.96);opacity:.4}100%{transform:scale(1);opacity:1}}
+.pop{animation:pop .45s ease}
+@keyframes pulseGlow{0%,100%{box-shadow:0 0 8px #ff335544}50%{box-shadow:0 0 30px #ff3355aa}}
+.node.hit{animation:pulseGlow 1s infinite}
+.mitreGrid{display:flex;flex-wrap:wrap;gap:6px}
+.mitreGrid button{font-size:12px;padding:7px 10px}
+textarea{width:100%;background:#070b18;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:ui-monospace,Consolas,monospace;font-size:12px}
 @media(max-width:860px){.arena,.grid2{grid-template-columns:1fr}.scoreboard{grid-template-columns:1fr 1fr}.vs{display:none}.big{font-size:42px}}
 </style>
 </head>
@@ -54,7 +64,7 @@ footer{color:var(--muted);text-align:center;padding:26px 16px;line-height:1.6}
   <h1><span class="r">AI RED</span> vs <span class="b">BLUE</span> ARENA</h1>
   <p class="sub">An adaptive AI attacker fights an AI defender across the MITRE ATT&amp;CK kill chain.
   Every round: a real technique, real telemetry shape, a generated Sigma rule, a containment call — and a score.
-  Red learns from being caught. Blue must keep up. <b>New in v1.2: you play Blue.</b> Choose the containment decision each round, get scored against the AI defender, and receive a Purple Team coach debrief. This is not another dashboard — it is a decision arena.</p>
+  Red learns from being caught. Blue must keep up. <b>v3.0:</b> you play Blue, learn every technique in Academy mode, run a defense-budget campaign, hunt like Tier-2, import Wazuh alerts, challenge a friend in two-player mode, and take the daily challenge. This is not another dashboard — it is a decision arena.</p>
 </header>
 <div class="wrap">
   <div class="controls" role="group" aria-label="Match controls">
@@ -62,7 +72,7 @@ footer{color:var(--muted);text-align:center;padding:26px 16px;line-height:1.6}
       <select id="scenario">
         <option value="ransomware">Ransomware Precursor</option>
         <option value="identity">Cloud Identity Takeover</option>
-        <option value="supplychain">Supply-Chain &amp; DNS C2</option>
+        <option value="supplychain">Supply-Chain &amp; DNS C2</option><option value="phishing">Phishing → BEC</option><option value="agenthijack">AI Agent Hijack</option>
       </select>
     </label>
     <label>Seed <input id="seed" type="number" value="42" min="1" max="999999" style="width:96px"></label>
@@ -80,6 +90,7 @@ footer{color:var(--muted);text-align:center;padding:26px 16px;line-height:1.6}
     <div class="team blue"><h2>BLUE AI · DEFENDER</h2><div class="big" id="blueScore">0</div><div class="muted" id="blueNote">Detection + containment</div></div>
   </section>
 
+  <div class="battlebar" aria-label="Battle momentum"><div id="battleRed" style="width:50%"></div><div id="battleBlue" style="width:50%"></div></div>
   <div class="nodes" id="nodes" aria-label="Attack surface">
     <div class="node" data-node="identity">IDENTITY</div>
     <div class="node" data-node="endpoint">ENDPOINT</div>
@@ -104,12 +115,35 @@ footer{color:var(--muted);text-align:center;padding:26px 16px;line-height:1.6}
     <article class="card"><h3 style="color:var(--amber)">INCIDENT REPORT</h3><pre id="report">Finish the match to export the full incident report.</pre><button id="copyReport">Copy report</button> <button id="downloadReport">Download .md</button></article>
   </section>
 <section class="grid2"><article class="card"><h3 style="color:var(--amber)">BENCHMARK · 500 SEEDED MATCHES</h3><pre id="benchOut">Press Benchmark 500: win rate, detection, containment and risk, measured, not claimed.</pre></article><article class="card"><h3 style="color:var(--blue)">MITRE COVERAGE · 12 TACTICS / 24 TECHNIQUES</h3><pre id="coverage"></pre></article></section></div>
+
+<section class="grid2">
+ <article class="card"><h3 style="color:var(--green)">🎓 ACADEMY — LEARN THE TECHNIQUE</h3><div id="lesson" class="muted">Run a round to learn why it matters.</div><div id="quiz" style="display:grid;gap:8px;margin-top:10px"></div><pre id="quizOut">Quiz appears each round.</pre></article>
+ <article class="card"><h3 style="color:var(--blue)">🗺️ INTERACTIVE MITRE</h3><div class="mitreGrid" id="mitreGrid"></div><pre id="mitreOut">Click a technique.</pre></article>
+</section>
+<section class="grid2">
+ <article class="card"><h3 style="color:var(--amber)">💰 DEFENSE BUDGET CAMPAIGN</h3><div id="upgrades" class="muted"></div><button id="runCampaign">Run campaign (all 5 scenarios)</button> <button id="daily">📅 Daily challenge</button><pre id="campaignOut">Pick tools within budget 100, then run the campaign.</pre></article>
+ <article class="card"><h3 style="color:var(--amber)">🎛️ DETECTION TUNING LAB</h3><label>Alert threshold <input id="threshold" type="range" min="20" max="80" value="42"> <b id="thresholdVal">42</b></label><pre id="tuningOut">Move the slider: precision vs recall, measured over 200 seeds.</pre></article>
+</section>
+<section class="grid2">
+ <article class="card"><h3 style="color:var(--red)">🔎 TIER-2 INVESTIGATION</h3><div id="tier2" style="display:grid;gap:10px"></div><button id="scoreTier2">Score investigation</button><pre id="tier2Out">Finish a match, then investigate like Tier-2.</pre></article>
+ <article class="card"><h3 style="color:var(--blue)">👥 TWO-PLAYER + 🏆 LEADERBOARD</h3>
+ <p class="muted">Pass-and-play: Red picks aggression, Blue picks containment above.</p>
+ <button data-red="stealth">Red: Stealth</button> <button data-red="balanced">Red: Balanced</button> <button data-red="loud">Red: Loud</button>
+ <pre id="twoOut">Pick Red aggression after choosing a Blue decision.</pre>
+ <label>Analyst name <input id="analystName" value="Shaked" maxlength="24"></label> <button id="saveScore">Save my score</button>
+ <pre id="leaderboard">No scores yet — finish a match and save.</pre></article>
+</section>
+<section class="grid2">
+ <article class="card"><h3 style="color:var(--green)">🛡️ WAZUH BRIDGE</h3><textarea id="wazuhIn" rows="4" placeholder='Paste Wazuh alerts.json lines, e.g. {"rule":{"id":"5763","level":10,"description":"sshd brute force","mitre":{"id":["T1110"]}},"agent":{"name":"manager"}}'></textarea><button id="wazuhParse">Import Wazuh alerts</button> <button id="wazuhRule">Export Wazuh rule for this round</button><pre id="wazuhOut">Real SIEM in, arena verdict out.</pre></article>
+ <article class="card"><h3 style="color:var(--amber)">🌍 COMMUNITY SCENARIO + RECRUITER REPORT</h3><textarea id="communityIn" rows="4" placeholder="Paste a community scenario JSON (8 rounds, validated)"></textarea><button id="communityImport">Import scenario</button> <button id="communityExport">Export current scenario</button><pre id="communityOut">Validated: 8 rounds, MITRE ids, documentation IPs only.</pre>
+ <button id="recruiter">Download recruiter report</button> <button id="shareReplay">Copy replay link</button> <label><input type="checkbox" id="voice"> 🔊 Analyst voice</label></article>
+</section>
 <footer>
   Simulation only — no real systems are attacked, no credentials, no network calls.
   Indicators use documentation ranges. Built by Shaked Dadon · Information Systems · SOC &amp; AI Automation.
 </footer>
 <script type="module">
-import { runMatchWithDifficulty, incidentReport, benchmark, coverageMatrix, stixBundle, sigmaPack, analystChoices, scoreAnalystDecision, coachDebrief, whatIfContainedAt, navigatorLayer } from "./src/engine.js";
+import { runMatchWithDifficulty, incidentReport, benchmark, coverageMatrix, stixBundle, sigmaPack, analystChoices, scoreAnalystDecision, coachDebrief, whatIfContainedAt, navigatorLayer, SCENARIOS, lessonFor, quizFor, gradeQuiz, analystRank, leaderboardEntry, sortLeaderboard, dailyChallenge, recruiterReport, parseWazuhAlerts, wazuhRuleXml, twoPlayerRound, validateCommunityScenario, importCommunityScenario, tier2Investigation, scoreTier2, UPGRADES, runCampaign, tuningLab, shareCode, parseShareCode } from "./src/engine.js";
 const $ = (id) => document.getElementById(id);
 let match = null, idx = -1, timer = null, decisions = [];
 
@@ -121,6 +155,7 @@ function build() {
   document.querySelectorAll(".event").forEach((el) => el.addEventListener("click", () => show(Number(el.dataset.i))));
   render(0, 0, 12, 0);
   $("report").textContent = "Finish the match to export the full incident report.";
+  if (window.__renderTier2) window.__renderTier2();
 }
 function render(red, blue, risk, round) {
   $("redScore").textContent = red; $("blueScore").textContent = blue;
@@ -130,6 +165,17 @@ function render(red, blue, risk, round) {
 function show(i) {
   idx = i; const e = match.events[i]; if (!e) return;
   render(e.redScore, e.blueScore, e.risk, e.round);
+  const tot=Math.max(1,e.redScore+e.blueScore);
+  $("battleRed").style.width=(e.redScore/tot*100)+"%"; $("battleBlue").style.width=(e.blueScore/tot*100)+"%";
+  document.querySelectorAll(".arena .card").forEach(c=>{c.classList.remove("pop"); void c.offsetWidth; c.classList.add("pop");});
+  const les=lessonFor(e);
+  $("lesson").innerHTML=`<b>${e.technique} ${e.name}</b><br>Why it matters: ${les.why}<br>Check next: ${les.checkNext}<br>Common mistake: ${les.mistake}`;
+  const q=quizFor(e);
+  $("quiz").innerHTML=`<b>${q.question}</b>`+q.options.map(o=>`<button data-quiz="${o.id}" style="text-align:left">${o.label}</button>`).join("");
+  document.querySelectorAll("[data-quiz]").forEach(b=>b.addEventListener("click",()=>{const g=gradeQuiz(e,b.dataset.quiz);
+    $("quizOut").textContent=(g.correct?"✅ Correct. ":"❌ Not quite. ")+g.explanation+"\nAvoid: "+g.mistakeToAvoid;}));
+  if($("voice").checked && window.speechSynthesis){speechSynthesis.cancel();
+    speechSynthesis.speak(new SpeechSynthesisUtterance(`Round ${e.round}. ${e.name}. Verdict ${e.verdict}. Confidence ${e.confidence} percent. Containment: ${e.containment}`));}
   $("redMove").textContent = e.name;
   $("redText").textContent = e.red;
   $("redPills").innerHTML = `<span class="pill">${e.tactic}</span><span class="pill">${e.technique}</span><span class="pill">stealth ${e.stealth}</span><span class="pill">impact ${e.impact}</span>`;
@@ -180,6 +226,54 @@ $("exportStix").addEventListener("click",()=>download("arena-stix.json",JSON.str
 $("exportSigma").addEventListener("click",()=>download("arena-sigma-pack.yml",sigmaPack($("scenario").value),"text/yaml"));
 $("exportNav").addEventListener("click",()=>download("arena-navigator-layer.json",JSON.stringify(navigatorLayer(match),null,2),"application/json"));
 $("coverage").textContent=Object.entries(coverageMatrix()).map(([t,items])=>`${t}: ${items.map(i=>i.technique).join(", ")}`).join("\n");
+$("mitreGrid").innerHTML=Object.values(SCENARIOS).flatMap(sc=>sc.rounds.map(r=>`<button data-tech="${r.technique}" data-sc="${sc.id}">${r.technique}</button>`)).join("");
+document.querySelectorAll("[data-tech]").forEach(b=>b.addEventListener("click",()=>{
+  const sc=SCENARIOS[b.dataset.sc]; const r=sc.rounds.find(x=>x.technique===b.dataset.tech);
+  $("mitreOut").textContent=`${r.technique} ${r.name}\nTactic: ${r.tactic} · Scenario: ${sc.name}\nRed: ${r.red}\nTelemetry: ${r.telemetry}\nBlue: ${r.blue}\nContainment: ${r.containment}\nLesson: ${lessonFor(r).why}`;}));
+$("upgrades").innerHTML=UPGRADES.map(u=>`<label style="display:block"><input type="checkbox" data-up="${u.id}"> ${u.name} — cost ${u.cost}, +${u.boost} confidence (${u.covers})</label>`).join("");
+$("runCampaign").addEventListener("click",()=>{try{
+  const ids=[...document.querySelectorAll("[data-up]:checked")].map(x=>x.dataset.up);
+  const c=runCampaign(Number($("seed").value||42),ids,100);
+  $("campaignOut").textContent=`Budget ${c.spent}/${c.budget} · Grade: ${c.grade} · Campaign risk ${c.campaignRisk}/100\n`+c.legs.map(l=>`${l.scenario}: detection ${l.detectionRate}% containment ${l.containmentRate}% winner ${l.winner}`).join("\n");
+ }catch(err){$("campaignOut").textContent=err.message;}});
+$("daily").addEventListener("click",()=>{const d=dailyChallenge(new Date().toISOString().slice(0,10));
+  $("scenario").value=d.scenario; $("seed").value=d.seed; $("difficulty").value=d.difficulty; build();
+  $("campaignOut").textContent=`Daily challenge ${d.date}: ${d.scenario}, seed ${d.seed}, ${d.difficulty}. Same for everyone today.`;});
+function tuning(){const t=Number($("threshold").value); $("thresholdVal").textContent=t;
+  const r=tuningLab($("scenario").value,t,200);
+  $("tuningOut").textContent=`Threshold ${t}: recall ${r.recall}% · precision ${r.precision}% · false-positive rate ${r.falsePositiveRate}%\nTP ${r.tp} FN ${r.fn} FP ${r.fp} TN ${r.tn} (200 seeds + benign baseline)`;}
+$("threshold").addEventListener("input",tuning); tuning();
+window.__renderTier2=function renderTier2(){const inv=tier2Investigation(match);
+  $("tier2").innerHTML=inv.questions.map((q,qi)=>`<div><b>${q.question}</b><br>`+q.options.map((o,oi)=>`<label style="display:block"><input type="radio" name="t2-${qi}" value="${oi}"> ${o}</label>`).join("")+"</div>").join("");}
+$("scoreTier2").addEventListener("click",()=>{const ans=[0,1,2,3].map(i=>{const el=document.querySelector(`input[name="t2-${i}"]:checked`);return el?Number(el.value):-1;});
+  const r=scoreTier2(match,ans); $("tier2Out").textContent=`${r.correct}/${r.total} correct · score ${r.score}/100\n${r.verdict}`;});
+document.querySelectorAll("[data-red]").forEach(b=>b.addEventListener("click",()=>{
+  const e=match.events[Math.max(0,idx)]; const dec=decisions.find(d=>d.round===e.round);
+  if(!dec){$("twoOut").textContent="Blue must pick a containment decision first (Human Analyst Mode).";return;}
+  const r=twoPlayerRound(e,b.dataset.red,dec.choiceId);
+  $("twoOut").textContent=`Round ${r.round}: Red (${r.redChoice}) +${r.redPoints} · Blue +${r.bluePoints} · ${r.winner} wins the round\n${r.coach}`;}));
+function renderBoard(){const rows=sortLeaderboard(JSON.parse(localStorage.getItem("arena-board")||"[]"));
+  $("leaderboard").textContent=rows.length?rows.map((r,i)=>`${i+1}. ${r.name} — ${r.analystScore}/100 (${r.rank}) · ${r.scenario} seed ${r.seed}`).join("\n"):"No scores yet — finish a match and save.";}
+$("saveScore").addEventListener("click",()=>{const entry=leaderboardEntry($("analystName").value,match,decisions);
+  const rows=JSON.parse(localStorage.getItem("arena-board")||"[]"); rows.push(entry);
+  localStorage.setItem("arena-board",JSON.stringify(rows)); renderBoard();});
+renderBoard();
+$("wazuhParse").addEventListener("click",()=>{const rows=parseWazuhAlerts($("wazuhIn").value);
+  $("wazuhOut").textContent=rows.length?rows.map(r=>`rule ${r.ruleId} level ${r.level} [${r.verdict}] ${r.description} · MITRE ${r.mitre.join(",")||"-"} · agent ${r.agent}`).join("\n"):"No valid Wazuh JSON lines found.";});
+$("wazuhRule").addEventListener("click",()=>{const e=match.events[Math.max(0,idx)]; $("wazuhOut").textContent=wazuhRuleXml(e);});
+$("communityImport").addEventListener("click",()=>{try{const obj=JSON.parse($("communityIn").value);
+  const v=validateCommunityScenario(obj); if(!v.ok) throw new Error(v.errors.join("; "));
+  const id=importCommunityScenario(obj);
+  const opt=document.createElement("option"); opt.value=id; opt.textContent=obj.name+" (community)"; $("scenario").appendChild(opt);
+  $("scenario").value=id; build(); $("communityOut").textContent=`Imported community scenario: ${obj.name}`;}
+ catch(err){$("communityOut").textContent="Rejected: "+err.message;}});
+$("communityExport").addEventListener("click",()=>{$("communityIn").value=JSON.stringify(SCENARIOS[$("scenario").value],null,2);
+  $("communityOut").textContent="Current scenario exported above — share it, others can import.";});
+$("recruiter").addEventListener("click",()=>download("recruiter-report.md",recruiterReport(match,decisions),"text/markdown"));
+$("shareReplay").addEventListener("click",()=>{const url=location.origin+location.pathname+"#replay="+shareCode(match,decisions);
+  navigator.clipboard.writeText(url); $("communityOut").textContent="Replay link copied: "+url;});
+if(location.hash.startsWith("#replay=")){try{const r=parseShareCode(location.hash.slice(8));
+  if(SCENARIOS[r.scenario]){$("scenario").value=r.scenario; $("seed").value=r.seed; build(); decisions=r.decisions;}}catch{}}
 $("copySigma").addEventListener("click", () => navigator.clipboard.writeText($("sigma").textContent));
 $("copyReport").addEventListener("click", () => navigator.clipboard.writeText($("report").textContent));
 $("downloadReport").addEventListener("click", () => {

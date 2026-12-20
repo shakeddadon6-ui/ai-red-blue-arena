@@ -12,7 +12,7 @@ https://ai-red-blue-arena.vercel.app — static, no keys, no login.
 
 ## What happens in a match
 
-Three scenarios, eight rounds each, every round mapped to a real MITRE ATT&CK technique:
+Five scenarios, eight rounds each, every round mapped to a real MITRE ATT&CK technique:
 
 | Scenario | Story | Techniques |
 |---|---|---|
@@ -79,3 +79,18 @@ See [SECURITY.md](SECURITY.md). In short: nothing here attacks anything. It mode
 
 Shaked Dadon — Information Systems student, SOC & cybersecurity, AI automation.
 Companion projects: [AI SOC Triage Agent](https://github.com/shakeddadon6-ui/ai-soc-triage-agent) · [3D Cyber Radar](https://github.com/shakeddadon6-ui/3d-cyber-radar)
+
+
+## v3.0 — take it to the edge
+
+- **Phishing → BEC** and **AI Agent Hijack** scenarios join ransomware, identity and supply-chain: 5 scenarios, 40 MITRE techniques.
+- **Academy mode**: every round teaches why the technique matters, what to check next, the common mistake — plus a quiz.
+- **Animated battle momentum**, attack-surface pulse, analyst voice narration (Web Speech).
+- **Defense-budget campaign**: spend 100 credits on EDR / SIEM tuning / MFA / DLP / segmentation / AI guardrails and fight all five scenarios; grade from Resilient to Breached.
+- **Daily challenge** (same scenario+seed for everyone that day), **local leaderboard**, analyst XP ranks, **recruiter report** export, shareable replay links.
+- **Wazuh bridge**: paste real `alerts.json` lines and get arena verdicts; export a Wazuh local rule XML for any round.
+- **Two-player pass-and-play**: Red picks stealth/balanced/loud, Blue picks containment.
+- **Community scenarios**: export/import scenario JSON with strict validation (8 rounds, MITRE ids, documentation IPs only).
+- **Interactive MITRE grid**, **Tier-2 investigation** scoring, and a **detection tuning lab** measuring precision/recall/false-positives across thresholds.
+
+Honest scope stays: deterministic simulation. The Wazuh bridge parses real alert shapes, but no live SIEM is connected from the browser; community scenarios are validated, not sandboxed code.

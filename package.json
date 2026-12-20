@@ -1,5 +1,5 @@
 {
-  "description": "Adaptive AI attacker vs AI defender across MITRE ATT&CK, with Sigma generation and live scoring.",
+  "description": "Red vs Blue decision arena: Academy, campaign budget, Tier-2 hunt, Wazuh bridge, two-player, daily challenge.",
   "license": "MIT",
   "name": "ai-red-blue-arena",
   "scripts": {
@@ -7,5 +7,5 @@
     "test": "node --test tests/engine.test.mjs"
   },
   "type": "module",
-  "version": "1.2.0"
+  "version": "3.0.0"
 }

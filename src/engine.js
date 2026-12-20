@@ -259,3 +259,238 @@ export function navigatorLayer(match){
     gradient:{colors:["#ff3355","#ffb020","#2ee6a8"], minValue:0, maxValue:100},
     legendItems:[{label:"Missed",color:"#ff3355"},{label:"Detected",color:"#ffb020"},{label:"Contained",color:"#2ee6a8"}]};
 }
+
+// --- v3.0: Academy, Campaign, Community, Wazuh, Tier-2, Two-Player ---
+// Two fresh scenarios: credential phishing (the #1 real entry point) and
+// AI-agent hijack (the 2026 entry point most student projects ignore).
+SCENARIOS.phishing = {
+  id: "phishing", name: "Phishing → BEC", tagline: "One click to mailbox takeover and payment fraud",
+  asset: "Executive assistant mailbox + finance approvals",
+  rounds: [
+    { tactic: "Reconnaissance", technique: "T1598.003", name: "Spearphishing Link (Recon)", red: "Harvests org chart and vendor names from public posts.", telemetry: "Mail gateway: lookalike domain registered 2 days ago, SPF fail", node: "identity", stealth: 60, impact: 25, sigma: { logsource: "mail_gateway", selection: { AuthenticationResults: "*spf=fail*" } }, blue: "New-domain + SPF fail + executive targeting raises the lure score.", containment: "Block lookalike domain + warn targeted users" },
+    { tactic: "Initial Access", technique: "T1566.002", name: "Spearphishing Link", red: "Sends a fake MFA-expiry link to the executive assistant.", telemetry: "URL click from mailbox, redirect chain to credential page on rare domain", node: "endpoint", stealth: 45, impact: 55, sigma: { logsource: "proxy", selection: { "c-uri": "*mfa-verify.example.invalid*" } }, blue: "Time-of-click URL detonation flags the credential harvester.", containment: "Purge message org-wide + reset clicked users" },
+    { tactic: "Credential Access", technique: "T1056.003", name: "Web Portal Capture", red: "Harvests password and session cookie via adversary-in-the-middle proxy.", telemetry: "Successful MFA from new ASN minutes after password entry", node: "identity", stealth: 38, impact: 80, sigma: { logsource: "azure_signin", selection: { RiskEventType: "anonymizedIPAddress" } }, blue: "Token replay from a new ASN breaks the session binding.", containment: "Revoke sessions + require phishing-resistant MFA" },
+    { tactic: "Persistence", technique: "T1137.006", name: "Add-ins / Mailbox Rule Persistence", red: "Adds a hidden forwarding rule and a malicious add-in.", telemetry: "New-InboxRule external forward; add-in consent by single user", node: "cloud", stealth: 64, impact: 65, sigma: { logsource: "exchange_audit", selection: { Operation: "New-InboxRule" } }, blue: "External forward + consent grant in one session is BEC persistence.", containment: "Remove rule/add-in + audit consent grants" },
+    { tactic: "Discovery", technique: "T1087.002", name: "Domain Account Discovery", red: "Searches the mailbox for invoices, IBANs and approval chains.", telemetry: "Mailbox search terms: invoice, IBAN, payment, urgent — 300 hits", node: "data", stealth: 52, impact: 50, sigma: { logsource: "exchange_audit", selection: { Operation: "SearchQueryInitiated" } }, blue: "Search-term pattern matches payment-fraud preparation.", containment: "Freeze mailbox search + preserve audit trail" },
+    { tactic: "Lateral Movement", technique: "T1078.002", name: "Valid Domain Account", red: "Uses the session to message finance as the real assistant.", telemetry: "Internal mail from real account, new device, unusual hour", node: "identity", stealth: 42, impact: 78, sigma: { logsource: "azure_signin", selection: { DeviceDetail: "new" } }, blue: "Impossible device + hour anomaly on a finance-adjacent account.", containment: "Step-up auth + notify finance out of band" },
+    { tactic: "Collection", technique: "T1114.003", name: "Email Forwarding Collection", red: "Silently collects every invoice thread for a week.", telemetry: "Forwarding rule volume 40 msgs/day to external address", node: "data", stealth: 58, impact: 72, sigma: { logsource: "exchange_audit", selection: { Operation: "Set-InboxRule" } }, blue: "Rule-volume baseline breach exposes the collection channel.", containment: "Disable forwarding + scope exposed threads" },
+    { tactic: "Impact", technique: "T1657", name: "Financial Theft (BEC)", red: "Injects a changed-IBAN invoice into a real thread.", telemetry: "Reply in thread, new IBAN, lookalike display name, urgent tone", node: "data", stealth: 35, impact: 96, sigma: { logsource: "mail_gateway", selection: { Subject: "*updated bank details*" } }, blue: "IBAN-change model holds payment and demands voice verification.", containment: "Hold payment + verify by known phone number" },
+  ],
+};
+SCENARIOS.agenthijack = {
+  id: "agenthijack", name: "AI Agent Hijack", tagline: "Prompt injection to tool abuse and data theft",
+  asset: "Customer-support AI agent with CRM + ticketing tools",
+  rounds: [
+    { tactic: "Reconnaissance", technique: "T1595.002", name: "Vulnerability Scanning (Agent Probing)", red: "Probes the support agent for its tools and guardrails.", telemetry: "200 probe prompts: tool list, system prompt, refusal boundaries", node: "cloud", stealth: 55, impact: 30, sigma: { logsource: "ai_gateway", selection: { PromptClass: "recon" } }, blue: "Probe-pattern classifier flags systematic guardrail mapping.", containment: "Rate-limit session + tighten refusal policy" },
+    { tactic: "Initial Access", technique: "T1190", name: "Prompt Injection via Ticket", red: "Hides instructions inside a support ticket the agent reads.", telemetry: "Ticket body contains instruction override + encoded payload", node: "cloud", stealth: 62, impact: 60, sigma: { logsource: "ai_gateway", selection: { InjectionScore: "high" } }, blue: "Untrusted-content boundary: ticket text is data, not instructions.", containment: "Quarantine ticket + strip injected instructions" },
+    { tactic: "Execution", technique: "T1059.009", name: "AI Tool Abuse (Cloud API)", red: "Agent calls the CRM export tool it should never call for guests.", telemetry: "Tool call crm.export by guest session, no approval step", node: "server", stealth: 40, impact: 82, sigma: { logsource: "ai_gateway", selection: { ToolName: "crm.export" } }, blue: "Tool allow-list per role blocks export for unauthenticated sessions.", containment: "Disable tool for guest role + require human approval" },
+    { tactic: "Credential Access", technique: "T1552.001", name: "Secrets in Agent Context", red: "Asks the agent to repeat config it was given, leaking an API key name.", telemetry: "Response contains key identifier pattern, redaction missed", node: "identity", stealth: 48, impact: 78, sigma: { logsource: "ai_gateway", selection: { ResponseClass: "secret-pattern" } }, blue: "Output DLP catches secret-shaped strings before delivery.", containment: "Rotate exposed key + add output redaction" },
+    { tactic: "Privilege Escalation", technique: "T1078.004", name: "Agent Service-Account Abuse", red: "Rides the agent's over-privileged service account into billing.", telemetry: "Service account reads billing API outside support scope", node: "identity", stealth: 44, impact: 88, sigma: { logsource: "azure_audit", selection: { OperationName: "List billing" } }, blue: "Scope anomaly: support agent touching billing is never benign.", containment: "Scope service account to least privilege" },
+    { tactic: "Collection", technique: "T1005", name: "CRM Data Collection", red: "Bulk-reads customer records through legitimate agent queries.", telemetry: "5,000 record reads/hour vs baseline 80, one session", node: "data", stealth: 50, impact: 85, sigma: { logsource: "ai_gateway", selection: { ToolName: "crm.read" } }, blue: "Volume anomaly per session exposes collection disguised as support.", containment: "Cap reads/session + alert on bulk access" },
+    { tactic: "Exfiltration", technique: "T1567.002", name: "Exfiltration via Agent Reply", red: "Encodes stolen records into a support reply with a link.", telemetry: "Reply contains encoded blob + external storage link", node: "data", stealth: 46, impact: 90, sigma: { logsource: "ai_gateway", selection: { ResponseClass: "encoded-blob" } }, blue: "Egress DLP on agent output blocks encoded payloads and rare links.", containment: "Block reply + open privacy review" },
+    { tactic: "Impact", technique: "T1496", name: "Resource Hijacking (Token Burn)", red: "Loops the agent to burn LLM tokens and deny service.", telemetry: "Token spend 40x baseline, recursive tool calls, cost alarm", node: "cloud", stealth: 25, impact: 70, sigma: { logsource: "ai_gateway", selection: { CostAnomaly: "high" } }, blue: "Budget circuit-breaker kills the loop and preserves evidence.", containment: "Trip cost breaker + cap tokens/session" },
+  ],
+};
+
+export const LESSONS = {
+  "Reconnaissance": { why: "Attackers map before they strike. Early recon detection is the cheapest win in SOC.", checkNext: "Correlate source ASN/domain age across mail, proxy and IdP logs.", mistake: "Treating recon as noise because nothing 'happened' yet." },
+  "Initial Access": { why: "The first foothold decides the whole incident cost. Minutes matter here.", checkNext: "Find every host/user that touched the same lure, URL or file hash.", mistake: "Cleaning one host without scoping who else clicked." },
+  "Execution": { why: "Code execution turns a lure into control. Parent-child process trees tell the story.", checkNext: "Walk the process tree up to the parent and down to children.", mistake: "Killing the process before capturing command line and hash." },
+  "Persistence": { why: "Persistence means reboot/remediation will not evict the attacker.", checkNext: "Hunt the same mechanism (Run key, rule, task) fleet/tenant-wide.", mistake: "Removing one artifact without hunting its siblings." },
+  "Privilege Escalation": { why: "Higher privilege multiplies blast radius and hides the attacker in admin noise.", checkNext: "Verify the change against tickets, PIM approvals and change windows.", mistake: "Assuming admin activity is legitimate because it used admin tools." },
+  "Defense Evasion": { why: "Evasion is a confession: benign software rarely hides this hard.", checkNext: "Look for what the evasion is protecting — usually the next stage.", mistake: "Closing evasion alerts as 'suspicious but harmless'." },
+  "Credential Access": { why: "Stolen credentials outlive malware removal. Identity is the new perimeter.", checkNext: "Force reset + revoke tokens for every exposed account, then hunt reuse.", mistake: "Resetting the password but leaving refresh tokens alive." },
+  "Discovery": { why: "Discovery reveals attacker intent: what they search is what they want.", checkNext: "Record search terms/targets — they predict the impact stage.", mistake: "Ignoring enumeration because it is 'only reads'." },
+  "Lateral Movement": { why: "Fan-out from one host/account is one of the highest-fidelity signals in SOC.", checkNext: "Graph source → destinations; segment first, investigate second.", mistake: "Investigating each destination as a separate incident." },
+  "Collection": { why: "Collection precedes extortion. Volume vs baseline is the tell.", checkNext: "Quantify what was accessed; legal/privacy may need the scope.", mistake: "Blocking exfiltration without scoping what was collected." },
+  "Command and Control": { why: "C2 is the attacker's remote control. Periodicity and entropy betray it.", checkNext: "Sinkhole, then hunt every host resolving the same domain.", mistake: "Blocking the domain before identifying all infected hosts." },
+  "Exfiltration": { why: "Once data leaves, it cannot be un-leaked. Egress control is last-line defense.", checkNext: "Preserve egress logs and payload samples for legal/notification.", mistake: "Stopping the transfer without preserving evidence." },
+  "Impact": { why: "Impact is where business loss happens — encryption, fraud, destruction.", checkNext: "Freeze, preserve, and verify backups/payments out of band.", mistake: "Paying/restoring before evicting persistence and credentials." },
+};
+export function lessonFor(event) {
+  return LESSONS[event.tactic] || { why: "Every technique leaves telemetry; verdicts need evidence.", checkNext: "Pivot on user, host, hash and destination.", mistake: "Acting on the alert title alone." };
+}
+export function quizFor(event) {
+  const lesson = lessonFor(event);
+  const options = [
+    { id: "a", label: lesson.checkNext },
+    { id: "b", label: "Close the alert — the title alone proves it is benign" },
+    { id: "c", label: "Wait for the next shift and hope it resolves" },
+  ];
+  const rot = event.round % 3;
+  return { question: `Round ${event.round} (${event.technique} ${event.name}): what is the best next analyst step?`,
+    options: [...options.slice(rot), ...options.slice(0, rot)], correctId: "a", explanation: lesson.why };
+}
+export function gradeQuiz(event, choiceId) {
+  const q = quizFor(event);
+  return { correct: choiceId === q.correctId, explanation: q.explanation, mistakeToAvoid: lessonFor(event).mistake };
+}
+export function analystRank(analystScore, roundsPlayed) {
+  const xp = Math.round(analystScore * Math.max(1, roundsPlayed) / 8);
+  const level = xp >= 90 ? "Purple Team Lead" : xp >= 75 ? "Tier-2 Hunter" : xp >= 55 ? "Tier-1 Analyst" : xp >= 35 ? "SOC Trainee" : "Rookie";
+  return { xp, level, nextLevelAt: xp >= 90 ? null : xp >= 75 ? 90 : xp >= 55 ? 75 : xp >= 35 ? 55 : 35 };
+}
+export function leaderboardEntry(name, match, decisions) {
+  const d = coachDebrief(match, decisions);
+  return { name: String(name || "Analyst").slice(0, 24), scenario: match.scenario.id, seed: match.seed,
+    analystScore: d.analystScore, rank: analystRank(d.analystScore, d.roundsPlayed).level,
+    blueScore: match.blueScore, redScore: match.redScore, winner: match.winner };
+}
+export function sortLeaderboard(entries) {
+  return [...entries].sort((a, b) => b.analystScore - a.analystScore || b.blueScore - a.blueScore).slice(0, 10);
+}
+export function dailyChallenge(dateStr) {
+  const ids = Object.keys(SCENARIOS);
+  let h = 0; for (const ch of String(dateStr)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return { date: dateStr, scenario: ids[h % ids.length], seed: (h % 90000) + 1000,
+    difficulty: ["easy", "standard", "hard"][h % 3] };
+}
+export function recruiterReport(match, decisions = []) {
+  const d = coachDebrief(match, decisions);
+  const rank = analystRank(d.analystScore, d.roundsPlayed);
+  return [
+    `# Recruiter Report — AI Red vs Blue Arena`, ``,
+    `Scenario: ${match.scenario.name} · Seed: ${match.seed} · Result: ${match.winner} (Blue ${match.blueScore} — Red ${match.redScore})`,
+    `Detection ${match.detectionRate}% · Containment ${match.containmentRate}% · Final org risk ${match.finalRisk}/100`,
+    `Analyst score: ${d.analystScore}/100 (${rank.level}, ${rank.xp} XP) · Beat AI in ${d.beatAiRounds}/${d.roundsPlayed} rounds`,
+    `Verdict: ${d.verdict}`, ``,
+    `## Decision quality`,
+    ...(d.decisions.length ? d.decisions.map(x => `- Round ${x.round} ${x.technique}: ${x.grade} ${x.quality}/100 — ${x.label}`) : ["- No human decisions recorded (spectator match)."]),
+    ``, `## Focus areas`, ...(d.focusAreas.length ? d.focusAreas.map(f => `- ${f}`) : ["- None — clean run."]),
+    ``, `## Techniques faced`, match.techniques.join(", "),
+    ``, `Honest scope: deterministic simulation, seeded and replayable. No real systems attacked.`,
+  ].join("\n");
+}
+// Wazuh bridge: parse real alerts.json lines into arena-shaped events, and
+// export a Wazuh local rule for an arena round.
+export function parseWazuhAlerts(text) {
+  const out = [];
+  for (const line of String(text).split(/\n+/).map(s => s.trim()).filter(Boolean)) {
+    let a; try { a = JSON.parse(line); } catch { continue; }
+    const rule = a.rule || {};
+    out.push({ ruleId: rule.id ?? null, level: rule.level ?? 0,
+      description: rule.description || "Wazuh alert",
+      mitre: (rule.mitre && rule.mitre.id) || [],
+      agent: (a.agent && a.agent.name) || "manager",
+      timestamp: a.timestamp || null,
+      verdict: (rule.level ?? 0) >= 10 ? "CONTAINED" : (rule.level ?? 0) >= 7 ? "DETECTED" : "MISSED" });
+  }
+  return out;
+}
+export function wazuhRuleXml(event, id = 100201) {
+  const esc = s => String(s).replace(/[<>&]/g, "");
+  return `<group name="arena,${esc(event.tactic.toLowerCase().replaceAll(" ", "_"))},">\n  <rule id="${id}" level="${event.impact >= 85 ? 12 : event.impact >= 65 ? 10 : 7}">\n    <description>Arena: ${esc(event.name)} (${esc(event.technique)})</description>\n    <mitre><id>${esc(event.technique)}</id></mitre>\n    <group>arena_simulation,</group>\n  </rule>\n</group>`;
+}
+// Two-player pass-and-play: Red picks aggression, Blue picks containment.
+export function twoPlayerRound(event, redChoice, blueChoiceId) {
+  const aggression = { stealth: { stealth: 15, impact: -10 }, balanced: { stealth: 0, impact: 0 }, loud: { stealth: -15, impact: 15 } }[redChoice];
+  if (!aggression) throw new Error(`unknown red choice: ${redChoice}`);
+  const blue = scoreAnalystDecision(event, blueChoiceId);
+  const redPoints = Math.max(0, Math.round((event.impact + aggression.impact) / (blue.quality >= 90 ? 10 : blue.quality >= 60 ? 6 : 3)));
+  const bluePoints = Math.round(blue.quality / 6);
+  return { round: event.round, redChoice, blueChoiceId, redPoints, bluePoints,
+    winner: bluePoints >= redPoints ? "BLUE" : "RED", coach: blue.coach };
+}
+// Community scenarios: validated import, simulation-only fields.
+export function validateCommunityScenario(obj) {
+  const errors = [];
+  if (!obj || typeof obj !== "object") return { ok: false, errors: ["not an object"] };
+  if (!/^[a-z0-9-]{3,32}$/.test(obj.id || "")) errors.push("id must be slug 3-32 chars");
+  if (!obj.name || !obj.tagline || !obj.asset) errors.push("name/tagline/asset required");
+  if (!Array.isArray(obj.rounds) || obj.rounds.length !== 8) errors.push("exactly 8 rounds required");
+  else for (const [i, r] of obj.rounds.entries()) {
+    if (!/^T\d{4}(\.\d{3})?$/.test(r.technique || "")) errors.push(`round ${i + 1}: bad technique id`);
+    if (!r.tactic || !r.name || !r.red || !r.telemetry || !r.blue || !r.containment) errors.push(`round ${i + 1}: missing text fields`);
+    if (!(r.stealth >= 0 && r.stealth <= 100 && r.impact >= 0 && r.impact <= 100)) errors.push(`round ${i + 1}: stealth/impact 0-100`);
+    if (!r.sigma || !r.sigma.logsource || !r.sigma.selection) errors.push(`round ${i + 1}: sigma required`);
+  }
+  const text = JSON.stringify(obj);
+  if (/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/.test(text.replaceAll("192.0.2.", "").replaceAll("198.51.100.", "").replaceAll("203.0.113.", "")))
+    errors.push("only documentation IP ranges allowed");
+  return { ok: errors.length === 0, errors };
+}
+export function importCommunityScenario(obj) {
+  const v = validateCommunityScenario(obj);
+  if (!v.ok) throw new Error(`invalid community scenario: ${v.errors.join("; ")}`);
+  SCENARIOS[obj.id] = obj;
+  return obj.id;
+}
+// Tier-2 investigation: evidence pivots with one defensible answer each.
+export function tier2Investigation(match) {
+  const missed = match.events.filter(e => !e.detected);
+  const worst = [...match.events].sort((a, b) => b.impact - a.impact)[0];
+  return { questions: [
+    { id: "scope", question: "What is the correct scoping pivot first?",
+      options: ["Same user/host/hash across all logs", "Only the alerting host", "Wait for more alerts"], correct: 0 },
+    { id: "worst", question: `Which round carried the highest impact?`,
+      options: match.events.slice(0, 3).map(e => `Round ${e.round} ${e.technique}`).concat([`Round ${worst.round} ${worst.technique}`]).filter((v, i, a) => a.indexOf(v) === i).slice(0, 4),
+      correctText: `Round ${worst.round} ${worst.technique}` },
+    { id: "missed", question: "How many rounds were MISSED and need hunting?",
+      options: [String(missed.length), "0", "8"], correct: 0 },
+    { id: "verdict", question: "Defensible Tier-2 verdict requires…",
+      options: ["Timeline + IOCs + containment proof", "Alert title only", "Vendor severity alone"], correct: 0 },
+  ], missedRounds: missed.map(e => e.round), worstRound: worst.round };
+}
+export function scoreTier2(match, answers) {
+  const inv = tier2Investigation(match);
+  let correct = 0;
+  inv.questions.forEach((q, i) => {
+    const a = answers[i];
+    if (q.correctText ? q.options[a] === q.correctText : a === q.correct) correct++;
+  });
+  return { correct, total: inv.questions.length, score: Math.round(correct / inv.questions.length * 100),
+    verdict: correct === inv.questions.length ? "Tier-2 investigation: defensible" : "Keep hunting — evidence chain incomplete" };
+}
+// Defense budget & tool selection (campaign layer).
+export const UPGRADES = [
+  { id: "edr", name: "EDR coverage", cost: 30, boost: 8, covers: "endpoint" },
+  { id: "siem", name: "SIEM tuning + Sigma pack", cost: 25, boost: 6, covers: "all" },
+  { id: "mfa", name: "Phishing-resistant MFA", cost: 20, boost: 10, covers: "identity" },
+  { id: "dlp", name: "Egress DLP", cost: 20, boost: 9, covers: "data" },
+  { id: "segmentation", name: "Network segmentation", cost: 25, boost: 7, covers: "server" },
+  { id: "ai-guardrails", name: "AI guardrails + tool allow-list", cost: 20, boost: 10, covers: "cloud" },
+];
+export function runCampaign(seed = 42, upgradeIds = [], budget = 100) {
+  const chosen = UPGRADES.filter(u => upgradeIds.includes(u.id));
+  const spent = chosen.reduce((s, u) => s + u.cost, 0);
+  if (spent > budget) throw new Error(`over budget: ${spent}/${budget}`);
+  let cumulativeRisk = 12, blueTotal = 0, redTotal = 0;
+  const legs = Object.keys(SCENARIOS).map((id, i) => {
+    const m = runMatch(id, seed + i * 1000);
+    const events = m.events.map(e => {
+      const boost = chosen.filter(u => u.covers === "all" || u.covers === e.node).reduce((s, u) => s + u.boost, 0);
+      const confidence = Math.max(5, Math.min(99, e.confidence + boost));
+      return { ...e, confidence, detected: confidence >= 42, contained: confidence >= 62 };
+    });
+    const det = Math.round(events.filter(e => e.detected).length / events.length * 100);
+    const cont = Math.round(events.filter(e => e.contained).length / events.length * 100);
+    cumulativeRisk = Math.max(0, Math.min(100, cumulativeRisk + (m.finalRisk - 40) / 3 - cont / 10));
+    blueTotal += m.blueScore; redTotal += m.redScore;
+    return { scenario: id, detectionRate: det, containmentRate: cont, winner: m.winner, finalRisk: m.finalRisk };
+  });
+  return { seed, budget, spent, remaining: budget - spent, upgrades: chosen.map(u => u.id), legs,
+    blueTotal, redTotal, campaignRisk: Math.round(cumulativeRisk),
+    grade: cumulativeRisk < 25 ? "Resilient" : cumulativeRisk < 50 ? "Defended" : cumulativeRisk < 75 ? "Exposed" : "Breached" };
+}
+// Detection tuning lab: threshold vs precision/recall tradeoff, measured.
+export function tuningLab(scenarioId, threshold = 42, seeds = 200) {
+  let tp = 0, fn = 0;
+  for (let s = 1; s <= seeds; s++) for (const e of runMatch(scenarioId, s).events)
+    (e.confidence >= threshold ? tp++ : fn++);
+  // Benign baseline: deterministic pseudo-confidence for benign events.
+  let fp = 0, tn = 0; const rng = mulberry32(1234);
+  for (let i = 0; i < seeds * 8; i++) { const c = Math.round(rng() * 70); (c >= threshold ? fp++ : tn++); }
+  return { scenario: scenarioId, threshold, tp, fn, fp, tn,
+    recall: +(tp / (tp + fn) * 100).toFixed(1), precision: +(tp / Math.max(1, tp + fp) * 100).toFixed(1),
+    falsePositiveRate: +(fp / (fp + tn) * 100).toFixed(1) };
+}
+export function shareCode(match, decisions = []) {
+  const raw = [match.scenario.id, match.seed, decisions.map(d => `${d.round}:${d.choiceId}`).join(",")].join("|");
+  return btoa(raw).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
+export function parseShareCode(code) {
+  const raw = atob(String(code).replaceAll("-", "+").replaceAll("_", "/"));
+  const [scenario, seed, dec] = raw.split("|");
+  return { scenario, seed: Number(seed),
+    decisions: dec ? dec.split(",").filter(Boolean).map(p => { const [r, c] = p.split(":"); return { round: Number(r), choiceId: c }; }) : [] };
+}

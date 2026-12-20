@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.0.0
+- Two new scenarios: Phishing → BEC and AI Agent Hijack (5 scenarios, 40 techniques)
+- Academy mode: per-technique lessons + quiz; animated battle momentum bar
+- Defense-budget campaign with tool selection across all scenarios
+- Daily challenge, local leaderboard, analyst XP ranks, recruiter report
+- Wazuh bridge: import alerts.json, export local rule XML
+- Two-player pass-and-play, community scenario import/export with validation
+- Interactive MITRE grid, Tier-2 investigation scoring, detection tuning lab
+- Analyst voice narration (Web Speech), shareable replay links
+
 ## 1.2.0
 - Human Analyst Mode: play Blue, scored decisions vs AI defender
 - Purple Team coach debrief + what-if containment branching

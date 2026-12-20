@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { SCENARIOS, runMatch, sigmaRule, incidentReport, benchmark, coverageMatrix, sigmaPack, stixBundle, runMatchWithDifficulty } from "../src/engine.js";
 
-test("three scenarios, eight rounds each, unique techniques per scenario", () => {
-  assert.equal(Object.keys(SCENARIOS).length, 3);
+test("five scenarios, eight rounds each, unique techniques per scenario", () => {
+  assert.equal(Object.keys(SCENARIOS).length, 5);
   for (const s of Object.values(SCENARIOS)) {
     assert.equal(s.rounds.length, 8);
     assert.equal(new Set(s.rounds.map((r) => r.technique)).size, 8);
@@ -64,9 +64,9 @@ test("benchmark over 500 seeds is measured and bounded", () => {
     assert.equal(b.seeds, 500); assert.ok(b.blueWinRate >= 0 && b.blueWinRate <= 100);
     assert.ok(b.avgDetection > 50); }
 });
-test("coverage matrix spans 12 tactics and 24 techniques", () => {
-  const c = coverageMatrix(); assert.equal(Object.keys(c).length, 12);
-  assert.equal(Object.values(c).flat().length, 24);
+test("coverage matrix spans tactics and 40 techniques", () => {
+  const c = coverageMatrix(); assert.ok(Object.keys(c).length >= 12);
+  assert.equal(Object.values(c).flat().length, 40);
 });
 test("sigma pack contains 8 rules and stix bundle is valid shape", () => {
   assert.equal(sigmaPack("identity").split("\n---\n").length, 8);
@@ -107,4 +107,43 @@ test("navigator layer is ATT&CK Navigator shaped", () => {
   assert.equal(layer.domain, "enterprise-attack");
   assert.equal(layer.techniques.length, 8);
   assert.ok(layer.techniques.every(t => t.techniqueID.startsWith("T")));
+});
+
+import { lessonFor, quizFor, gradeQuiz, analystRank, leaderboardEntry, sortLeaderboard, dailyChallenge, recruiterReport, parseWazuhAlerts, wazuhRuleXml, twoPlayerRound, validateCommunityScenario, tier2Investigation, scoreTier2, runCampaign, tuningLab, shareCode, parseShareCode, UPGRADES } from "../src/engine.js";
+test("academy lesson and quiz teach the technique", () => {
+  const e = runMatch("phishing", 42).events[1];
+  assert.ok(lessonFor(e).why.length > 20);
+  const q = quizFor(e); assert.equal(q.options.length, 3);
+  assert.equal(gradeQuiz(e, "a").correct, true);
+  assert.equal(gradeQuiz(e, "b").correct, false);
+});
+test("rank, leaderboard, daily challenge, recruiter report", () => {
+  assert.equal(analystRank(100, 8).level, "Purple Team Lead");
+  const m = runMatch("agenthijack", 42);
+  const entry = leaderboardEntry("Shaked", m, m.events.map(e=>({round:e.round,choiceId:"contain"})));
+  assert.equal(entry.analystScore, 100);
+  assert.equal(sortLeaderboard([entry])[0].name, "Shaked");
+  assert.deepEqual(dailyChallenge("2026-12-20"), dailyChallenge("2026-12-20"));
+  assert.match(recruiterReport(m, []), /Recruiter Report/);
+});
+test("wazuh bridge parses alerts and exports rule xml", () => {
+  const rows = parseWazuhAlerts('{"rule":{"id":"5763","level":10,"description":"sshd brute force","mitre":{"id":["T1110"]}},"agent":{"name":"manager"}}');
+  assert.equal(rows.length, 1); assert.equal(rows[0].verdict, "CONTAINED");
+  assert.match(wazuhRuleXml(runMatch("ransomware",42).events[0]), /<rule id="100201"/);
+});
+test("two-player, community validation, tier2, campaign, tuning, share", () => {
+  const m = runMatch("phishing", 42);
+  const r = twoPlayerRound(m.events[0], "loud", "contain");
+  assert.ok(r.redPoints >= 0 && r.bluePoints > 0);
+  assert.equal(validateCommunityScenario(SCENARIOS.phishing).ok, true);
+  assert.equal(validateCommunityScenario({id:"x"}).ok, false);
+  const inv = tier2Investigation(m); assert.equal(inv.questions.length, 4);
+  assert.ok(scoreTier2(m, [0,0,0,0]).score >= 0);
+  const c = runCampaign(42, ["edr","mfa"], 100);
+  assert.equal(c.legs.length, 5); assert.ok(c.spent <= 100);
+  assert.throws(() => runCampaign(42, UPGRADES.map(u=>u.id), 50), /over budget/);
+  const low = tuningLab("ransomware", 25, 100), high = tuningLab("ransomware", 75, 100);
+  assert.ok(low.recall >= high.recall); assert.ok(low.falsePositiveRate >= high.falsePositiveRate);
+  const code = shareCode(m, [{round:1,choiceId:"contain"}]);
+  assert.deepEqual(parseShareCode(code).decisions, [{round:1,choiceId:"contain"}]);
 });
