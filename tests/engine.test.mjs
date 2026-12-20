@@ -1,0 +1,60 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { SCENARIOS, runMatch, sigmaRule, incidentReport } from "../src/engine.js";
+
+test("three scenarios, eight rounds each, unique techniques per scenario", () => {
+  assert.equal(Object.keys(SCENARIOS).length, 3);
+  for (const s of Object.values(SCENARIOS)) {
+    assert.equal(s.rounds.length, 8);
+    assert.equal(new Set(s.rounds.map((r) => r.technique)).size, 8);
+  }
+});
+
+test("same seed replays identical match", () => {
+  assert.deepEqual(runMatch("ransomware", 42), runMatch("ransomware", 42));
+});
+
+test("different seeds can change confidence", () => {
+  const a = runMatch("identity", 1).events.map((e) => e.confidence);
+  const b = runMatch("identity", 999).events.map((e) => e.confidence);
+  assert.notDeepEqual(a, b);
+});
+
+test("scores accumulate and winner is consistent", () => {
+  const m = runMatch("supplychain", 7);
+  assert.equal(m.redScore, m.events.reduce((s, e) => s + e.redPoints, 0));
+  assert.equal(m.blueScore, m.events.reduce((s, e) => s + e.bluePoints, 0));
+  assert.equal(m.winner, m.blueScore >= m.redScore ? "BLUE" : "RED");
+});
+
+test("red adapts stealth after detection", () => {
+  const m = runMatch("ransomware", 42);
+  const firstDetected = m.events.findIndex((e) => e.detected);
+  if (firstDetected >= 0 && firstDetected < 7) {
+    assert.ok(m.events[firstDetected + 1].stealth >= SCENARIOS.ransomware.rounds[firstDetected + 1].stealth);
+  }
+});
+
+test("sigma rule is valid-looking YAML with MITRE reference", () => {
+  const round = SCENARIOS.ransomware.rounds[1];
+  const y = sigmaRule(round, "Ransomware Precursor");
+  assert.match(y, /title: PowerShell Encoded Command/);
+  assert.match(y, /attack\.t1059\.001/);
+  assert.match(y, /condition: selection/);
+});
+
+test("incident report contains timeline and honesty note", () => {
+  const r = incidentReport(runMatch("identity", 3));
+  assert.match(r, /## Timeline/);
+  assert.match(r, /Simulation only/);
+});
+
+test("unknown scenario throws", () => {
+  assert.throws(() => runMatch("nope"), /unknown scenario/);
+});
+
+test("no real-looking secrets or public IPs in scenarios", () => {
+  const text = JSON.stringify(SCENARIOS);
+  assert.doesNotMatch(text, /password\s*[:=]\s*[^ ]{8,}/i);
+  assert.doesNotMatch(text, /\b(?!192\.0\.2\.|198\.51\.100\.|203\.0\.113\.)\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/);
+});

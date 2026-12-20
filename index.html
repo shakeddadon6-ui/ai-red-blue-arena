@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Red vs Blue Arena — Adversarial SOC Simulation</title>
+<meta name="description" content="Watch an adaptive AI attacker fight an AI defender across MITRE ATT&CK: live timeline, Sigma generation, containment and scoring.">
+<meta property="og:title" content="AI Red vs Blue Arena">
+<meta property="og:description" content="Adaptive AI attacker vs AI defender. MITRE ATT&CK, Sigma rules, live scoring.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='35' cy='50' r='28' fill='%23ff3355'/%3E%3Ccircle cx='65' cy='50' r='28' fill='%2322ccff' fill-opacity='.85'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#05070f;--panel:#0b1020;--panel2:#101830;--line:#22305c;--text:#e8eeff;--muted:#93a4cc;--red:#ff3355;--blue:#22ccff;--amber:#ffb020;--green:#2ee6a8}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;background:radial-gradient(1000px 600px at 15% -10%,#3a0a1e55,transparent),radial-gradient(1000px 600px at 85% -10%,#06324a66,transparent),var(--bg);color:var(--text)}
+header{padding:28px 20px 8px;text-align:center}h1{margin:0;font-size:clamp(30px,5vw,54px);letter-spacing:.5px}h1 .r{color:var(--red)}h1 .b{color:var(--blue)}
+.sub{color:var(--muted);max-width:820px;margin:10px auto 0;line-height:1.55}
+.wrap{max-width:1240px;margin:0 auto;padding:18px}
+.controls{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;margin:16px 0}
+select,input,button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:15px}
+button{cursor:pointer;font-weight:650}button:hover{border-color:var(--blue)}button.primary{background:linear-gradient(90deg,#8f1030,#0b5f80);border:none}
+.scoreboard{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:stretch;margin:14px 0}
+.team{border:1px solid var(--line);border-radius:16px;padding:16px;background:linear-gradient(180deg,var(--panel2),var(--panel))}
+.team.red{box-shadow:inset 0 0 0 1px #ff335533,0 0 34px #ff335522}.team.blue{box-shadow:inset 0 0 0 1px #22ccff33,0 0 34px #22ccff22;text-align:right}
+.team h2{margin:0 0 4px;font-size:15px;letter-spacing:2px}.team.red h2{color:var(--red)}.team.blue h2{color:var(--blue)}
+.big{font-size:56px;font-weight:800;line-height:1}.muted{color:var(--muted)}
+.vs{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;color:var(--muted);font-weight:800}
+.risk{width:150px}.riskbar{height:10px;background:#1a2342;border-radius:99px;overflow:hidden}.riskfill{height:100%;background:linear-gradient(90deg,var(--green),var(--amber),var(--red));transition:width .7s}
+.arena{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:14px}
+.card{border:1px solid var(--line);border-radius:16px;padding:16px;background:var(--panel);min-height:210px}
+.card h3{margin:0 0 10px;font-size:14px;letter-spacing:1.6px}.card.red h3{color:var(--red)}.card.blue h3{color:var(--blue)}
+.move{font-size:20px;font-weight:750;line-height:1.3}.tele{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:#070b18;border:1px solid var(--line);border-radius:10px;padding:10px;color:#bfe9ff;word-break:break-word}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;border:1px solid var(--line);font-size:12px;margin:2px 4px 2px 0;color:var(--muted)}
+.verdict{font-size:30px;font-weight:850;text-align:center;margin:8px 0}.CONTAINED{color:var(--green)}.DETECTED{color:var(--amber)}.MISSED{color:var(--red)}
+.nodes{display:flex;justify-content:space-between;gap:8px;margin:14px 0}
+.node{flex:1;text-align:center;padding:12px 4px;border:1px solid var(--line);border-radius:12px;color:var(--muted);font-size:13px;font-weight:700;transition:all .4s}
+.node.hit{color:#fff;border-color:var(--red);background:#ff335526;box-shadow:0 0 22px #ff335555;transform:translateY(-3px)}
+.node.defended{border-color:var(--blue);background:#22ccff1f;box-shadow:0 0 22px #22ccff44}
+.timeline{display:grid;gap:8px;margin-top:14px}
+.event{display:grid;grid-template-columns:64px 1fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel);cursor:pointer;text-align:left;width:100%}
+.event.active{border-color:var(--amber)}
+pre{white-space:pre-wrap;word-break:break-word;background:#070b18;border:1px solid var(--line);border-radius:12px;padding:14px;font-size:13px;line-height:1.5;overflow:auto}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+footer{color:var(--muted);text-align:center;padding:26px 16px;line-height:1.6}
+@media(max-width:860px){.arena,.grid2{grid-template-columns:1fr}.scoreboard{grid-template-columns:1fr 1fr}.vs{display:none}.big{font-size:42px}}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="r">AI RED</span> vs <span class="b">BLUE</span> ARENA</h1>
+  <p class="sub">An adaptive AI attacker fights an AI defender across the MITRE ATT&amp;CK kill chain.
+  Every round: a real technique, real telemetry shape, a generated Sigma rule, a containment call — and a score.
+  Red learns from being caught. Blue must keep up.</p>
+</header>
+<div class="wrap">
+  <div class="controls" role="group" aria-label="Match controls">
+    <label>Scenario
+      <select id="scenario">
+        <option value="ransomware">Ransomware Precursor</option>
+        <option value="identity">Cloud Identity Takeover</option>
+        <option value="supplychain">Supply-Chain &amp; DNS C2</option>
+      </select>
+    </label>
+    <label>Seed <input id="seed" type="number" value="42" min="1" max="999999" style="width:96px"></label>
+    <button id="play" class="primary">▶ Run match</button>
+    <button id="step">Step</button>
+    <button id="reset">Reset</button>
+    <label>Speed
+      <select id="speed"><option value="1600">1x</option><option value="900" selected>2x</option><option value="450">4x</option></select>
+    </label>
+  </div>
+
+  <section class="scoreboard" aria-label="Scoreboard">
+    <div class="team red"><h2>RED AI · ATTACKER</h2><div class="big" id="redScore">0</div><div class="muted" id="redNote">Adaptive adversary</div></div>
+    <div class="vs"><span>VS</span><div class="risk"><div class="muted" style="text-align:center">ORG RISK <b id="riskVal">12</b>/100</div><div class="riskbar"><div class="riskfill" id="riskFill" style="width:12%"></div></div></div><div id="roundLabel" class="muted">Round 0/8</div></div>
+    <div class="team blue"><h2>BLUE AI · DEFENDER</h2><div class="big" id="blueScore">0</div><div class="muted" id="blueNote">Detection + containment</div></div>
+  </section>
+
+  <div class="nodes" id="nodes" aria-label="Attack surface">
+    <div class="node" data-node="identity">IDENTITY</div>
+    <div class="node" data-node="endpoint">ENDPOINT</div>
+    <div class="node" data-node="server">SERVER</div>
+    <div class="node" data-node="cloud">CLOUD</div>
+    <div class="node" data-node="data">DATA</div>
+  </div>
+
+  <section class="arena">
+    <article class="card red"><h3>RED MOVE</h3><div id="redMove" class="move">Press Run match.</div><p id="redText" class="muted"></p><div id="redPills"></div><p id="adapt" class="muted"></p></article>
+    <article class="card"><h3 style="color:var(--amber)">TELEMETRY</h3><div class="tele" id="telemetry">Awaiting first event…</div><div class="verdict" id="verdict">—</div><p class="muted" style="text-align:center" id="confidence"></p></article>
+    <article class="card blue"><h3>BLUE RESPONSE</h3><div id="blueMove" class="move">Defender standing by.</div><p id="blueText" class="muted"></p><p><b>Containment:</b> <span id="containment" class="muted">—</span></p></article>
+  </section>
+
+  <div class="timeline" id="timeline" aria-label="Match timeline"></div>
+
+  <section class="grid2">
+    <article class="card"><h3 style="color:var(--blue)">GENERATED SIGMA RULE</h3><pre id="sigma">Run a round to generate a detection rule.</pre><button id="copySigma">Copy Sigma</button></article>
+    <article class="card"><h3 style="color:var(--amber)">INCIDENT REPORT</h3><pre id="report">Finish the match to export the full incident report.</pre><button id="copyReport">Copy report</button> <button id="downloadReport">Download .md</button></article>
+  </section>
+</div>
+<footer>
+  Simulation only — no real systems are attacked, no credentials, no network calls.
+  Indicators use documentation ranges. Built by Shaked Dadon · Information Systems · SOC &amp; AI Automation.
+</footer>
+<script type="module">
+import { runMatch, incidentReport } from "./src/engine.js";
+const $ = (id) => document.getElementById(id);
+let match = null, idx = -1, timer = null;
+
+function build() {
+  match = runMatch($("scenario").value, Number($("seed").value || 42));
+  idx = -1; stop();
+  $("timeline").innerHTML = match.events.map((e) =>
+    `<button class="event" data-i="${e.round - 1}"><span>Round ${e.round}</span><span><b>${e.technique}</b> ${e.name}<br><span class="muted">${e.tactic}</span></span><b class="${e.verdict}">${e.verdict}</b></button>`).join("");
+  document.querySelectorAll(".event").forEach((el) => el.addEventListener("click", () => show(Number(el.dataset.i))));
+  render(0, 0, 12, 0);
+  $("report").textContent = "Finish the match to export the full incident report.";
+}
+function render(red, blue, risk, round) {
+  $("redScore").textContent = red; $("blueScore").textContent = blue;
+  $("riskVal").textContent = risk; $("riskFill").style.width = risk + "%";
+  $("roundLabel").textContent = `Round ${round}/8`;
+}
+function show(i) {
+  idx = i; const e = match.events[i]; if (!e) return;
+  render(e.redScore, e.blueScore, e.risk, e.round);
+  $("redMove").textContent = e.name;
+  $("redText").textContent = e.red;
+  $("redPills").innerHTML = `<span class="pill">${e.tactic}</span><span class="pill">${e.technique}</span><span class="pill">stealth ${e.stealth}</span><span class="pill">impact ${e.impact}</span>`;
+  $("adapt").textContent = e.redAdaptation;
+  $("telemetry").textContent = e.telemetry;
+  $("verdict").textContent = e.verdict; $("verdict").className = "verdict " + e.verdict;
+  $("confidence").textContent = `Blue confidence ${e.confidence}% · Red +${e.redPoints} · Blue +${e.bluePoints}`;
+  $("blueMove").textContent = e.contained ? "Contained" : e.detected ? "Detected" : "Missed — hunt required";
+  $("blueText").textContent = e.blue;
+  $("containment").textContent = e.containment;
+  $("sigma").textContent = e.sigmaYaml;
+  document.querySelectorAll(".node").forEach((n) => {
+    n.classList.toggle("hit", n.dataset.node === e.node && !e.contained);
+    n.classList.toggle("defended", n.dataset.node === e.node && e.contained);
+  });
+  document.querySelectorAll(".event").forEach((el, j) => el.classList.toggle("active", j === i));
+  if (i === match.events.length - 1) {
+    $("report").textContent = incidentReport(match);
+    $("redNote").textContent = match.winner === "RED" ? "Red wins this match" : "Adaptive adversary";
+    $("blueNote").textContent = match.winner === "BLUE" ? `Blue wins · detection ${match.detectionRate}% · containment ${match.containmentRate}%` : `Detection ${match.detectionRate}% · containment ${match.containmentRate}%`;
+  }
+}
+function stop() { if (timer) clearInterval(timer); timer = null; $("play").textContent = "▶ Run match"; }
+$("play").addEventListener("click", () => {
+  if (timer) return stop();
+  if (idx >= match.events.length - 1) build();
+  $("play").textContent = "⏸ Pause";
+  timer = setInterval(() => {
+    if (idx >= match.events.length - 1) return stop();
+    show(idx + 1);
+  }, Number($("speed").value));
+});
+$("step").addEventListener("click", () => { stop(); if (idx < match.events.length - 1) show(idx + 1); });
+$("reset").addEventListener("click", build);
+$("scenario").addEventListener("change", build);
+$("seed").addEventListener("change", build);
+$("copySigma").addEventListener("click", () => navigator.clipboard.writeText($("sigma").textContent));
+$("copyReport").addEventListener("click", () => navigator.clipboard.writeText($("report").textContent));
+$("downloadReport").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([$("report").textContent], { type: "text/markdown" }));
+  a.download = "incident-report.md"; a.click(); URL.revokeObjectURL(a.href);
+});
+build();
+</script>
+</body>
+</html>
