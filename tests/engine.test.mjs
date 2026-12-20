@@ -161,3 +161,14 @@ test("every event carries a seeded variant and observable telemetry", () => {
     assert.ok(e.variantLabel); assert.match(e.telemetry, /host=WS-/); assert.match(e.telemetry, /192\.0\.2\./);
   }
 });
+
+import { readFileSync } from "node:fs";
+test("mobile QA regressions: no spoiler, full reset, hero cap, empty name", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.ok(html.includes("Not revealed yet"), "timeline masked before Run");
+  assert.ok(!html.includes('value="Shaked"'), "name not prefilled");
+  assert.ok(html.includes(".hero{max-height:150px"), "hero capped on mobile");
+  assert.ok(html.includes('$("redNote").textContent="Adaptive adversary"'), "winner note reset");
+  assert.ok(html.includes('$("telemetry").textContent="Awaiting first event'), "telemetry reset");
+  assert.ok(html.includes('$("choices").innerHTML=""'), "choices reset");
+});

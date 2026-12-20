@@ -55,7 +55,7 @@ footer{color:var(--muted);text-align:center;padding:26px 16px;line-height:1.6}
 .mitreGrid{display:flex;flex-wrap:wrap;gap:6px}
 .mitreGrid button{font-size:12px;padding:7px 10px}
 textarea{width:100%;background:#070b18;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:ui-monospace,Consolas,monospace;font-size:12px}
-@media(max-width:860px){.arena,.grid2{grid-template-columns:1fr}.scoreboard{grid-template-columns:1fr 1fr}.vs{display:none}.big{font-size:42px}}
+@media(max-width:860px){.hero{max-height:150px;object-fit:cover}.arena,.grid2{grid-template-columns:1fr}.scoreboard{grid-template-columns:1fr 1fr}.vs{display:none}.big{font-size:42px}}
 </style>
 </head>
 <body>
@@ -130,7 +130,7 @@ textarea{width:100%;background:#070b18;color:var(--text);border:1px solid var(--
  <p class="muted">Pass-and-play: Red picks aggression, Blue picks containment above.</p>
  <button data-red="stealth">Red: Stealth</button> <button data-red="balanced">Red: Balanced</button> <button data-red="loud">Red: Loud</button>
  <pre id="twoOut">Pick Red aggression after choosing a Blue decision.</pre>
- <label>Analyst name <input id="analystName" value="Shaked" maxlength="24"></label> <button id="saveScore">Save my score</button>
+ <label>Analyst name <input id="analystName" placeholder="Your name" maxlength="24"></label> <button id="saveScore">Save my score</button>
  <pre id="leaderboard">No scores yet — finish a match and save.</pre></article>
 </section>
 <section class="grid2">
@@ -152,9 +152,19 @@ function build() {
   match = runMatchWithDifficulty($("scenario").value, Number($("seed").value || 42), $("difficulty").value);
   idx = -1; decisions = []; stop();
   $("timeline").innerHTML = match.events.map((e) =>
-    `<button class="event" data-i="${e.round - 1}"><span>Round ${e.round}</span><span><b>${e.technique}</b> ${e.name}<br><span class="muted">${e.tactic}</span></span><b class="${e.verdict}">${e.verdict}</b></button>`).join("");
-  document.querySelectorAll(".event").forEach((el) => el.addEventListener("click", () => show(Number(el.dataset.i))));
+    `<button class="event" data-i="${e.round - 1}"><span>Round ${e.round}</span><span><b>?</b> Not revealed yet<br><span class="muted">Run to reveal</span></span><b>—</b></button>`).join("");
+  document.querySelectorAll(".event").forEach((el) => el.addEventListener("click", () => { const i=Number(el.dataset.i); if (i <= idx) show(i); }));
   render(0, 0, 12, 0);
+  $("redNote").textContent="Adaptive adversary"; $("blueNote").textContent="Detection + containment";
+  $("redMove").textContent="Press Run match."; $("redText").textContent=""; $("redPills").innerHTML=""; $("adapt").textContent="";
+  $("telemetry").textContent="Awaiting first event…"; $("verdict").textContent="—"; $("verdict").className="verdict"; $("confidence").textContent="";
+  $("blueMove").textContent="Defender standing by."; $("blueText").textContent=""; $("containment").textContent="—";
+  $("battleRed").style.width="50%"; $("battleBlue").style.width="50%";
+  $("sigma").textContent="Run a round to generate a detection rule.";
+  $("choices").innerHTML=""; $("coach").textContent="Make a decision to get coach feedback.";
+  $("lesson").textContent="Run a round to learn why it matters."; $("quiz").innerHTML=""; $("quizOut").textContent="Quiz appears each round.";
+  $("tier2Out").textContent="Finish a match, then investigate like Tier-2.";
+  document.querySelectorAll(".node").forEach(n=>n.classList.remove("hit","defended"));
   $("report").textContent = "Finish the match to export the full incident report.";
   if (window.__renderTier2) window.__renderTier2();
 }
@@ -199,7 +209,8 @@ function show(i) {
     n.classList.toggle("hit", n.dataset.node === e.node && !e.contained);
     n.classList.toggle("defended", n.dataset.node === e.node && e.contained);
   });
-  document.querySelectorAll(".event").forEach((el, j) => el.classList.toggle("active", j === i));
+  document.querySelectorAll(".event").forEach((el, j) => { el.classList.toggle("active", j === i);
+    if (j <= i) { const ev=match.events[j]; el.innerHTML=`<span>Round ${ev.round}</span><span><b>${ev.technique}</b> ${ev.name}<br><span class="muted">${ev.tactic}</span></span><b class="${ev.verdict}">${ev.verdict}</b>`; } });
   if (i === match.events.length - 1) {
     $("report").textContent = incidentReport(match);
     $("redNote").textContent = match.winner === "RED" ? "Red wins this match" : "Adaptive adversary";
