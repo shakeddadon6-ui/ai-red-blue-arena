@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.1.0
+- Fix repeated identical matches: fresh random seed on load, scenario change, reset and every new run
+- Seeded per-round attack variants, host/event/window/source observables, wider stealth/impact/confidence variation
+- Regression tests: 50 seeds produce visibly distinct matches; same seed still replays identically
+
 ## 3.0.0
 - Two new scenarios: Phishing → BEC and AI Agent Hijack (5 scenarios, 40 techniques)
 - Academy mode: per-technique lessons + quiz; animated battle momentum bar

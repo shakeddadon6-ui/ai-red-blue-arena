@@ -78,7 +78,7 @@ textarea{width:100%;background:#070b18;color:var(--text);border:1px solid var(--
     <label>Seed <input id="seed" type="number" value="42" min="1" max="999999" style="width:96px"></label>
     <button id="play" class="primary">▶ Run match</button>
     <button id="step">Step</button>
-    <button id="reset">Reset</button><label>Difficulty <select id="difficulty"><option value="easy">Easy</option><option value="standard" selected>Standard</option><option value="hard">Hard</option></select></label><button id="bench">Benchmark 500</button><button id="exportStix">Export STIX</button><button id="exportSigma">Sigma pack</button><button id="exportNav">ATT&CK Navigator layer</button>
+    <button id="reset">🎲 New random match</button><label>Difficulty <select id="difficulty"><option value="easy">Easy</option><option value="standard" selected>Standard</option><option value="hard">Hard</option></select></label><button id="bench">Benchmark 500</button><button id="exportStix">Export STIX</button><button id="exportSigma">Sigma pack</button><button id="exportNav">ATT&CK Navigator layer</button>
     <label>Speed
       <select id="speed"><option value="1600">1x</option><option value="900" selected>2x</option><option value="450">4x</option></select>
     </label>
@@ -143,10 +143,11 @@ textarea{width:100%;background:#070b18;color:var(--text);border:1px solid var(--
   Indicators use documentation ranges. Built by Shaked Dadon · Information Systems · SOC &amp; AI Automation.
 </footer>
 <script type="module">
-import { runMatchWithDifficulty, incidentReport, benchmark, coverageMatrix, stixBundle, sigmaPack, analystChoices, scoreAnalystDecision, coachDebrief, whatIfContainedAt, navigatorLayer, SCENARIOS, lessonFor, quizFor, gradeQuiz, analystRank, leaderboardEntry, sortLeaderboard, dailyChallenge, recruiterReport, parseWazuhAlerts, wazuhRuleXml, twoPlayerRound, validateCommunityScenario, importCommunityScenario, tier2Investigation, scoreTier2, UPGRADES, runCampaign, tuningLab, shareCode, parseShareCode } from "./src/engine.js";
+import { randomSeed, runMatchWithDifficulty, incidentReport, benchmark, coverageMatrix, stixBundle, sigmaPack, analystChoices, scoreAnalystDecision, coachDebrief, whatIfContainedAt, navigatorLayer, SCENARIOS, lessonFor, quizFor, gradeQuiz, analystRank, leaderboardEntry, sortLeaderboard, dailyChallenge, recruiterReport, parseWazuhAlerts, wazuhRuleXml, twoPlayerRound, validateCommunityScenario, importCommunityScenario, tier2Investigation, scoreTier2, UPGRADES, runCampaign, tuningLab, shareCode, parseShareCode } from "./src/engine.js";
 const $ = (id) => document.getElementById(id);
 let match = null, idx = -1, timer = null, decisions = [];
 
+function newRandomMatch() { $("seed").value = randomSeed(); build(); }
 function build() {
   match = runMatchWithDifficulty($("scenario").value, Number($("seed").value || 42), $("difficulty").value);
   idx = -1; decisions = []; stop();
@@ -182,7 +183,7 @@ function show(i) {
   $("adapt").textContent = e.redAdaptation;
   $("telemetry").textContent = e.telemetry;
   $("verdict").textContent = e.verdict; $("verdict").className = "verdict " + e.verdict;
-  $("confidence").textContent = `Blue confidence ${e.confidence}% · Red +${e.redPoints} · Blue +${e.bluePoints}`;
+  $("confidence").textContent = `Seed ${match.seed} · ${e.variantLabel} · Blue confidence ${e.confidence}% · Red +${e.redPoints} · Blue +${e.bluePoints}`;
   $("blueMove").textContent = e.contained ? "Contained" : e.detected ? "Detected" : "Missed — hunt required";
   $("blueText").textContent = e.blue;
   $("containment").textContent = e.containment;
@@ -208,7 +209,7 @@ function show(i) {
 function stop() { if (timer) clearInterval(timer); timer = null; $("play").textContent = "▶ Run match"; }
 $("play").addEventListener("click", () => {
   if (timer) return stop();
-  if (idx >= match.events.length - 1) build();
+  if (idx >= match.events.length - 1) newRandomMatch();
   $("play").textContent = "⏸ Pause";
   timer = setInterval(() => {
     if (idx >= match.events.length - 1) return stop();
@@ -216,8 +217,8 @@ $("play").addEventListener("click", () => {
   }, Number($("speed").value));
 });
 $("step").addEventListener("click", () => { stop(); if (idx < match.events.length - 1) show(idx + 1); });
-$("reset").addEventListener("click", build);
-$("scenario").addEventListener("change", build);
+$("reset").addEventListener("click", newRandomMatch);
+$("scenario").addEventListener("change", newRandomMatch);
 $("seed").addEventListener("change", build);
 $("difficulty").addEventListener("change", build);
 $("bench").addEventListener("click",()=>{const b=benchmark($("scenario").value,500);$("benchOut").textContent=`Scenario: ${b.scenario}\nSeeds: ${b.seeds}\nBlue win rate: ${b.blueWinRate}%\nAvg detection: ${b.avgDetection}%\nAvg containment: ${b.avgContainment}%\nAvg final risk: ${b.avgFinalRisk}/100`;});
@@ -281,6 +282,7 @@ $("downloadReport").addEventListener("click", () => {
   a.href = URL.createObjectURL(new Blob([$("report").textContent], { type: "text/markdown" }));
   a.download = "incident-report.md"; a.click(); URL.revokeObjectURL(a.href);
 });
+if (!location.hash.startsWith("#replay=")) $("seed").value = randomSeed();
 build();
 </script>
 </body>

@@ -40,15 +40,15 @@ saved by containing earlier. Exports now include an ATT&CK Navigator layer.
 
 ## Measured balance (v1.1)
 
-500 seeded matches per scenario: Blue wins 80.2% (ransomware), 30.2%
-(identity), 12.6% (supply-chain). Detection averages 80-87%; containment is
+500 seeded matches per scenario (v3.1.0): Blue wins 64.4% (ransomware), 21.4%
+(identity), 4.8% (supply-chain), 9.2% (phishing), 10.8% (agent hijack). Detection averages 69-79%; containment is
 the honest gap. Full table: [docs/BENCHMARK.md](docs/BENCHMARK.md).
 Exports: Sigma pack, STIX 2.1 bundle, Markdown incident report. Difficulty:
 easy / standard / hard. MITRE coverage: 12 tactics, 24 techniques.
 
 ## Why it is built this way
 
-- **Deterministic engine** (`src/engine.js`): seeded RNG, so a match is a reproducible experiment, not a random animation. Recruiters can replay seed 42 and get the identical fight.
+- **Deterministic engine** (`src/engine.js`): seeded RNG with per-round attack variants and observables. Every new match gets a fresh random seed, so repeated runs differ; entering a seed replays that exact fight.
 - **Adaptive adversary**: detection raises Red's stealth for later rounds; a miss makes Red push impact. That feedback loop is the difference between a simulation and a slideshow.
 - **Detection engineering, not just detection**: every round emits a Sigma rule a detection engineer could actually tune and ship.
 - **Honest scope**: simulation only. No real attacks, no credentials, no network calls. Indicators use RFC 5737 documentation ranges and reserved domains.

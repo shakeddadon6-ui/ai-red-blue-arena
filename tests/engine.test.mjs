@@ -147,3 +147,17 @@ test("two-player, community validation, tier2, campaign, tuning, share", () => {
   const code = shareCode(m, [{round:1,choiceId:"contain"}]);
   assert.deepEqual(parseShareCode(code).decisions, [{round:1,choiceId:"contain"}]);
 });
+
+test("repeated runs vary visibly across seeds (regression: fixed seed 42)", () => {
+  const prints = new Set();
+  for (let seed = 1; seed <= 50; seed++) {
+    const m = runMatch("ransomware", seed);
+    prints.add(JSON.stringify(m.events.map(e => [e.variant, e.telemetry, e.confidence, e.verdict])));
+  }
+  assert.ok(prints.size >= 45, `expected >=45 distinct matches, got ${prints.size}`);
+});
+test("every event carries a seeded variant and observable telemetry", () => {
+  for (let seed = 1; seed <= 20; seed++) for (const e of runMatch("identity", seed).events) {
+    assert.ok(e.variantLabel); assert.match(e.telemetry, /host=WS-/); assert.match(e.telemetry, /192\.0\.2\./);
+  }
+});

@@ -94,24 +94,52 @@ export function sigmaRule(round, scenarioName) {
 // stealth; after a miss it pushes impact. Blue confidence blends telemetry
 // quality (inverse stealth), impact and a seeded jitter, so the same seed
 // always replays the same match.
+export function randomSeed() {
+  const c = globalThis.crypto;
+  if (c?.getRandomValues) { const a = new Uint32Array(1); c.getRandomValues(a); return (a[0] % 999999) + 1; }
+  return Math.floor(Math.random() * 999999) + 1;
+}
+const VARIANTS = [
+  { id: "quiet", label: "Quiet variant", red: "This time Red throttles activity to blend into normal traffic.", stealth: 8, impact: -4 },
+  { id: "burst", label: "Burst variant", red: "This time Red moves in a short burst before defenders can correlate it.", stealth: -7, impact: 6 },
+  { id: "lotl", label: "Living-off-the-land variant", red: "This time Red abuses trusted built-in tools and legitimate accounts.", stealth: 5, impact: 2 },
+  { id: "decoy", label: "Decoy variant", red: "This time Red plants noisy decoy activity beside the real move.", stealth: 3, impact: -2 },
+  { id: "offhours", label: "Off-hours variant", red: "This time Red acts off-hours, when staffing and context are thinner.", stealth: 6, impact: 4 },
+];
+const BLUE_VARIANTS = [
+  "Blue correlates this with the previous round before deciding.",
+  "Blue checks asset criticality and recent change tickets first.",
+  "Blue pivots from this alert into identity and network context.",
+  "Blue compares this against the 30-day baseline for the asset.",
+];
 export function runMatch(scenarioId, seed = 42) {
   const scenario = SCENARIOS[scenarioId];
   if (!scenario) throw new Error(`unknown scenario: ${scenarioId}`);
   const rng = mulberry32(seed);
   let redScore = 0, blueScore = 0, risk = 12, stealthBonus = 0;
   const events = scenario.rounds.map((round, i) => {
-    const stealth = Math.min(95, round.stealth + stealthBonus);
-    const jitter = (rng() - 0.5) * 18;
-    const confidence = Math.max(5, Math.min(99, Math.round(76 - stealth * 0.62 + round.impact * 0.16 + jitter)));
+    const variant = VARIANTS[Math.floor(rng() * VARIANTS.length)];
+    const stealth = Math.max(3, Math.min(95, round.stealth + stealthBonus + variant.stealth + Math.round((rng() - 0.5) * 14)));
+    const impact = Math.max(5, Math.min(100, round.impact + variant.impact + Math.round((rng() - 0.5) * 16)));
+    const jitter = (rng() - 0.5) * 32;
+    const confidence = Math.max(5, Math.min(99, Math.round(76 - stealth * 0.62 + impact * 0.16 + jitter)));
     const detected = confidence >= 42;
     const contained = confidence >= 62;
-    const redPoints = detected ? Math.round(round.impact / 8) : Math.round(round.impact / 3);
+    const redPoints = detected ? Math.round(impact / 8) : Math.round(impact / 3);
     const bluePoints = contained ? 16 : detected ? 10 : 2;
     redScore += redPoints; blueScore += bluePoints;
-    risk = Math.max(0, Math.min(100, risk + (detected ? -6 : round.impact / 4) + (contained ? -8 : 4)));
+    risk = Math.max(0, Math.min(100, risk + (detected ? -6 : impact / 4) + (contained ? -8 : 4)));
     stealthBonus = detected ? Math.min(18, stealthBonus + 6) : Math.max(0, stealthBonus - 4);
+    const host = `WS-${["FIN","HR","OPS","DEV","EXEC"][Math.floor(rng()*5)]}-${String(Math.floor(rng()*90)+10)}`;
+    const count = Math.floor(rng()*900)+12, windowMin = [3,5,9,15,30,60][Math.floor(rng()*6)];
+    const srcIp = `192.0.2.${Math.floor(rng()*220)+10}`;
+    const blueVariant = BLUE_VARIANTS[Math.floor(rng() * BLUE_VARIANTS.length)];
     return {
-      round: i + 1, ...round, stealth, confidence, detected, contained,
+      round: i + 1, ...round, stealth, impact, variant: variant.id, variantLabel: variant.label,
+      red: `${round.red} ${variant.red}`,
+      telemetry: `${round.telemetry} · host=${host} events=${count} window=${windowMin}m src=${srcIp}`,
+      blue: `${round.blue} ${blueVariant}`,
+      confidence, detected, contained,
       verdict: contained ? "CONTAINED" : detected ? "DETECTED" : "MISSED",
       redPoints, bluePoints, redScore, blueScore, risk: Math.round(risk),
       sigmaYaml: sigmaRule(round, scenario.name),
