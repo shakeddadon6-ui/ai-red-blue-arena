@@ -105,8 +105,8 @@ export function runMatch(scenarioId, seed = 42) {
     const confidence = Math.max(5, Math.min(99, Math.round(76 - stealth * 0.62 + round.impact * 0.16 + jitter)));
     const detected = confidence >= 42;
     const contained = confidence >= 62;
-    const redPoints = detected ? Math.round(round.impact / 10) : Math.round(round.impact / 4);
-    const bluePoints = contained ? 18 : detected ? 11 : 2;
+    const redPoints = detected ? Math.round(round.impact / 8) : Math.round(round.impact / 3);
+    const bluePoints = contained ? 16 : detected ? 10 : 2;
     redScore += redPoints; blueScore += bluePoints;
     risk = Math.max(0, Math.min(100, risk + (detected ? -6 : round.impact / 4) + (contained ? -8 : 4)));
     stealthBonus = detected ? Math.min(18, stealthBonus + 6) : Math.max(0, stealthBonus - 4);
@@ -147,4 +147,49 @@ export function incidentReport(match) {
     `Simulation only: no real systems were attacked. Indicators use documentation ranges.`,
   ];
   return lines.join("\n");
+}
+
+// --- v1.1: measurement, coverage and export layer ---
+export function runMatchWithDifficulty(scenarioId, seed=42, difficulty="standard"){
+  const m = runMatch(scenarioId, seed);
+  if(difficulty==="standard") return {...m, difficulty};
+  const shift = difficulty==="hard" ? -14 : 12; // hard: stealthier red
+  const events = m.events.map(e=>{
+    const confidence = Math.max(5, Math.min(99, e.confidence + shift));
+    const detected = confidence>=42, contained = confidence>=62;
+    return {...e, confidence, detected, contained, verdict: contained?"CONTAINED":detected?"DETECTED":"MISSED"};
+  });
+  return {...m, difficulty, events,
+    detectionRate: Math.round(events.filter(e=>e.detected).length/events.length*100),
+    containmentRate: Math.round(events.filter(e=>e.contained).length/events.length*100)};
+}
+export function benchmark(scenarioId, seeds=500){
+  let blueWins=0, det=0, cont=0, risk=0;
+  for(let s=1;s<=seeds;s++){ const m=runMatch(scenarioId,s);
+    if(m.winner==="BLUE") blueWins++; det+=m.detectionRate; cont+=m.containmentRate; risk+=m.finalRisk; }
+  return {scenario:scenarioId, seeds, blueWinRate:+(blueWins/seeds*100).toFixed(1),
+    avgDetection:+(det/seeds).toFixed(1), avgContainment:+(cont/seeds).toFixed(1), avgFinalRisk:+(risk/seeds).toFixed(1)};
+}
+export function coverageMatrix(){
+  const tactics={};
+  for(const sc of Object.values(SCENARIOS)) for(const r of sc.rounds){
+    (tactics[r.tactic] ||= []).push({technique:r.technique, name:r.name, scenario:sc.id, logsource:r.sigma.logsource});
+  }
+  return tactics;
+}
+export function sigmaPack(scenarioId){
+  const sc=SCENARIOS[scenarioId]; if(!sc) throw new Error(`unknown scenario: ${scenarioId}`);
+  return sc.rounds.map(r=>sigmaRule(r, sc.name)).join("\n---\n");
+}
+export function stixBundle(match){
+  const objects=[];
+  for(const e of match.events){
+    objects.push({type:"attack-pattern", spec_version:"2.1", id:`attack-pattern--arena-${e.technique.toLowerCase().replace(".","-")}`,
+      name:e.name, external_references:[{source_name:"mitre-attack", external_id:e.technique,
+      url:`https://attack.mitre.org/techniques/${e.technique.replace(".","/")}/`}]});
+    objects.push({type:"observed-data", spec_version:"2.1", id:`observed-data--arena-${match.seed}-${e.round}`,
+      number_observed:1, first_observed:"2026-12-20T00:00:00Z", last_observed:"2026-12-20T00:00:00Z",
+      x_arena_verdict:e.verdict, x_arena_confidence:e.confidence, x_arena_telemetry:e.telemetry});
+  }
+  return {type:"bundle", id:`bundle--arena-${match.scenario.id}-${match.seed}`, objects};
 }

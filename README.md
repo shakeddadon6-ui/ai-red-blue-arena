@@ -29,6 +29,14 @@ Each round shows:
 - **Score + org risk** — both teams score every round; risk rises on misses, falls on containment
 - **Incident report** — full timeline export as Markdown at match end
 
+## Measured balance (v1.1)
+
+500 seeded matches per scenario: Blue wins 80.2% (ransomware), 30.2%
+(identity), 12.6% (supply-chain). Detection averages 80-87%; containment is
+the honest gap. Full table: [docs/BENCHMARK.md](docs/BENCHMARK.md).
+Exports: Sigma pack, STIX 2.1 bundle, Markdown incident report. Difficulty:
+easy / standard / hard. MITRE coverage: 12 tactics, 24 techniques.
+
 ## Why it is built this way
 
 - **Deterministic engine** (`src/engine.js`): seeded RNG, so a match is a reproducible experiment, not a random animation. Recruiters can replay seed 42 and get the identical fight.

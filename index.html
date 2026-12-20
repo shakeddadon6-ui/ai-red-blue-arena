@@ -63,7 +63,7 @@ footer{color:var(--muted);text-align:center;padding:26px 16px;line-height:1.6}
     <label>Seed <input id="seed" type="number" value="42" min="1" max="999999" style="width:96px"></label>
     <button id="play" class="primary">▶ Run match</button>
     <button id="step">Step</button>
-    <button id="reset">Reset</button>
+    <button id="reset">Reset</button><label>Difficulty <select id="difficulty"><option value="easy">Easy</option><option value="standard" selected>Standard</option><option value="hard">Hard</option></select></label><button id="bench">Benchmark 500</button><button id="exportStix">Export STIX</button><button id="exportSigma">Sigma pack</button>
     <label>Speed
       <select id="speed"><option value="1600">1x</option><option value="900" selected>2x</option><option value="450">4x</option></select>
     </label>
@@ -95,18 +95,18 @@ footer{color:var(--muted);text-align:center;padding:26px 16px;line-height:1.6}
     <article class="card"><h3 style="color:var(--blue)">GENERATED SIGMA RULE</h3><pre id="sigma">Run a round to generate a detection rule.</pre><button id="copySigma">Copy Sigma</button></article>
     <article class="card"><h3 style="color:var(--amber)">INCIDENT REPORT</h3><pre id="report">Finish the match to export the full incident report.</pre><button id="copyReport">Copy report</button> <button id="downloadReport">Download .md</button></article>
   </section>
-</div>
+<section class="grid2"><article class="card"><h3 style="color:var(--amber)">BENCHMARK · 500 SEEDED MATCHES</h3><pre id="benchOut">Press Benchmark 500: win rate, detection, containment and risk, measured, not claimed.</pre></article><article class="card"><h3 style="color:var(--blue)">MITRE COVERAGE · 12 TACTICS / 24 TECHNIQUES</h3><pre id="coverage"></pre></article></section></div>
 <footer>
   Simulation only — no real systems are attacked, no credentials, no network calls.
   Indicators use documentation ranges. Built by Shaked Dadon · Information Systems · SOC &amp; AI Automation.
 </footer>
 <script type="module">
-import { runMatch, incidentReport } from "./src/engine.js";
+import { runMatchWithDifficulty, incidentReport, benchmark, coverageMatrix, stixBundle, sigmaPack } from "./src/engine.js";
 const $ = (id) => document.getElementById(id);
 let match = null, idx = -1, timer = null;
 
 function build() {
-  match = runMatch($("scenario").value, Number($("seed").value || 42));
+  match = runMatchWithDifficulty($("scenario").value, Number($("seed").value || 42), $("difficulty").value);
   idx = -1; stop();
   $("timeline").innerHTML = match.events.map((e) =>
     `<button class="event" data-i="${e.round - 1}"><span>Round ${e.round}</span><span><b>${e.technique}</b> ${e.name}<br><span class="muted">${e.tactic}</span></span><b class="${e.verdict}">${e.verdict}</b></button>`).join("");
@@ -158,6 +158,12 @@ $("step").addEventListener("click", () => { stop(); if (idx < match.events.lengt
 $("reset").addEventListener("click", build);
 $("scenario").addEventListener("change", build);
 $("seed").addEventListener("change", build);
+$("difficulty").addEventListener("change", build);
+$("bench").addEventListener("click",()=>{const b=benchmark($("scenario").value,500);$("benchOut").textContent=`Scenario: ${b.scenario}\nSeeds: ${b.seeds}\nBlue win rate: ${b.blueWinRate}%\nAvg detection: ${b.avgDetection}%\nAvg containment: ${b.avgContainment}%\nAvg final risk: ${b.avgFinalRisk}/100`;});
+function download(name,text,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();URL.revokeObjectURL(a.href);}
+$("exportStix").addEventListener("click",()=>download("arena-stix.json",JSON.stringify(stixBundle(match),null,2),"application/json"));
+$("exportSigma").addEventListener("click",()=>download("arena-sigma-pack.yml",sigmaPack($("scenario").value),"text/yaml"));
+$("coverage").textContent=Object.entries(coverageMatrix()).map(([t,items])=>`${t}: ${items.map(i=>i.technique).join(", ")}`).join("\n");
 $("copySigma").addEventListener("click", () => navigator.clipboard.writeText($("sigma").textContent));
 $("copyReport").addEventListener("click", () => navigator.clipboard.writeText($("report").textContent));
 $("downloadReport").addEventListener("click", () => {

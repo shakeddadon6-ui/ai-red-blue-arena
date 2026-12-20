@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SCENARIOS, runMatch, sigmaRule, incidentReport } from "../src/engine.js";
+import { SCENARIOS, runMatch, sigmaRule, incidentReport, benchmark, coverageMatrix, sigmaPack, stixBundle, runMatchWithDifficulty } from "../src/engine.js";
 
 test("three scenarios, eight rounds each, unique techniques per scenario", () => {
   assert.equal(Object.keys(SCENARIOS).length, 3);
@@ -57,4 +57,25 @@ test("no real-looking secrets or public IPs in scenarios", () => {
   const text = JSON.stringify(SCENARIOS);
   assert.doesNotMatch(text, /password\s*[:=]\s*[^ ]{8,}/i);
   assert.doesNotMatch(text, /\b(?!192\.0\.2\.|198\.51\.100\.|203\.0\.113\.)\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/);
+});
+
+test("benchmark over 500 seeds is measured and bounded", () => {
+  for (const id of Object.keys(SCENARIOS)) { const b = benchmark(id, 500);
+    assert.equal(b.seeds, 500); assert.ok(b.blueWinRate >= 0 && b.blueWinRate <= 100);
+    assert.ok(b.avgDetection > 50); }
+});
+test("coverage matrix spans 12 tactics and 24 techniques", () => {
+  const c = coverageMatrix(); assert.equal(Object.keys(c).length, 12);
+  assert.equal(Object.values(c).flat().length, 24);
+});
+test("sigma pack contains 8 rules and stix bundle is valid shape", () => {
+  assert.equal(sigmaPack("identity").split("\n---\n").length, 8);
+  const b = stixBundle(runMatch("ransomware", 42));
+  assert.equal(b.type, "bundle"); assert.equal(b.objects.length, 16);
+  assert.ok(b.objects.every(o => o.spec_version === "2.1"));
+});
+test("hard difficulty lowers detection vs easy", () => {
+  const hard = runMatchWithDifficulty("supplychain", 42, "hard");
+  const easy = runMatchWithDifficulty("supplychain", 42, "easy");
+  assert.ok(hard.detectionRate <= easy.detectionRate);
 });

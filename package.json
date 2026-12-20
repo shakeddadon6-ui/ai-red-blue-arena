@@ -1,1 +1,11 @@
-{"description":"Adaptive AI attacker vs AI defender across MITRE ATT&CK, with Sigma generation and live scoring.","license":"MIT","name":"ai-red-blue-arena","scripts":{"start":"python3 -m http.server 4173","test":"node --test tests/engine.test.mjs"},"type":"module","version":"1.0.0"}
+{
+  "description": "Adaptive AI attacker vs AI defender across MITRE ATT&CK, with Sigma generation and live scoring.",
+  "license": "MIT",
+  "name": "ai-red-blue-arena",
+  "scripts": {
+    "start": "python3 -m http.server 4173",
+    "test": "node --test tests/engine.test.mjs"
+  },
+  "type": "module",
+  "version": "1.1.0"
+}

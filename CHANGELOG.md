@@ -7,3 +7,7 @@
 - Sigma rule generation per round with MITRE tags
 - Replayable seeded matches, timeline scrubbing, incident report export
 - Zero-dependency test suite covering determinism, scoring and safety
+
+## 1.1.0
+- Benchmark (500 seeds/scenario), difficulty levels, MITRE coverage matrix
+- Sigma pack + STIX 2.1 export, measured balance tuning, case study
