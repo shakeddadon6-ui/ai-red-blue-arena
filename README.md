@@ -29,6 +29,15 @@ Each round shows:
 - **Score + org risk** — both teams score every round; risk rises on misses, falls on containment
 - **Incident report** — full timeline export as Markdown at match end
 
+## Human Analyst Mode (v1.2) — why this is not the other projects
+
+The companion projects detect and triage alerts (AI SOC Triage) and visualize
+live telemetry (3D Cyber Radar). Arena does something different: **it puts the
+human analyst in the defender seat.** Each round you choose a containment
+decision, you are scored against the AI defender, a Purple Team coach debriefs
+your decision quality, and a what-if branch shows the risk you would have
+saved by containing earlier. Exports now include an ATT&CK Navigator layer.
+
 ## Measured balance (v1.1)
 
 500 seeded matches per scenario: Blue wins 80.2% (ransomware), 30.2%

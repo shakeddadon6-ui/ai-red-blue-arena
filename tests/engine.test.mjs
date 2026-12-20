@@ -79,3 +79,32 @@ test("hard difficulty lowers detection vs easy", () => {
   const easy = runMatchWithDifficulty("supplychain", 42, "easy");
   assert.ok(hard.detectionRate <= easy.detectionRate);
 });
+import { analystChoices, scoreAnalystDecision, coachDebrief, whatIfContainedAt, navigatorLayer } from "../src/engine.js";
+test("human analyst mode: choices include correct containment, scored vs AI", () => {
+  const m = runMatch("ransomware", 42);
+  for (const e of m.events) {
+    const ch = analystChoices(e);
+    assert.equal(ch.length, 3);
+    assert.ok(ch.some(c => c.id === "contain" && c.quality === 100));
+    assert.equal(scoreAnalystDecision(e, "contain").grade, "EXCELLENT");
+    assert.ok(ch.filter(c=>c.id!=="contain").every(c=>c.quality<100));
+  }
+});
+test("coach debrief grades analyst and gives purple lesson", () => {
+  const m = runMatch("identity", 7);
+  const perfect = coachDebrief(m, m.events.map(e=>({round:e.round, choiceId:"contain"})));
+  assert.equal(perfect.analystScore, 100);
+  assert.match(perfect.purpleLesson, /Purple Team/);
+});
+test("what-if early containment saves risk", () => {
+  const m = runMatch("supplychain", 42);
+  const w = whatIfContainedAt(m, 2);
+  assert.ok(w.projectedFinalRisk <= w.actualFinalRisk);
+  assert.equal(w.containAtRound, 2);
+});
+test("navigator layer is ATT&CK Navigator shaped", () => {
+  const layer = navigatorLayer(runMatch("ransomware", 42));
+  assert.equal(layer.domain, "enterprise-attack");
+  assert.equal(layer.techniques.length, 8);
+  assert.ok(layer.techniques.every(t => t.techniqueID.startsWith("T")));
+});
