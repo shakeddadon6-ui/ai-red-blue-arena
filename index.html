@@ -146,6 +146,7 @@ textarea{width:100%;background:#070b18;color:var(--text);border:1px solid var(--
 <script type="module">
 import { randomSeed, runMatchWithDifficulty, incidentReport, benchmark, coverageMatrix, stixBundle, sigmaPack, analystChoices, scoreAnalystDecision, coachDebrief, whatIfContainedAt, navigatorLayer, SCENARIOS, lessonFor, quizFor, gradeQuiz, analystRank, leaderboardEntry, sortLeaderboard, dailyChallenge, recruiterReport, parseWazuhAlerts, wazuhRuleXml, twoPlayerRound, validateCommunityScenario, importCommunityScenario, tier2Investigation, scoreTier2, UPGRADES, runCampaign, tuningLab, shareCode, parseShareCode } from "./src/engine.js";
 const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let match = null, idx = -1, timer = null, decisions = [];
 
 function newRandomMatch() { $("seed").value = randomSeed(); build(); }
@@ -181,16 +182,16 @@ function show(i) {
   $("battleRed").style.width=(e.redScore/tot*100)+"%"; $("battleBlue").style.width=(e.blueScore/tot*100)+"%";
   document.querySelectorAll(".arena .card").forEach(c=>{c.classList.remove("pop"); void c.offsetWidth; c.classList.add("pop");});
   const les=lessonFor(e);
-  $("lesson").innerHTML=`<b>${e.technique} ${e.name}</b><br>Why it matters: ${les.why}<br>Check next: ${les.checkNext}<br>Common mistake: ${les.mistake}`;
+  $("lesson").innerHTML=`<b>${esc(e.technique)} ${esc(e.name)}</b><br>Why it matters: ${esc(les.why)}<br>Check next: ${esc(les.checkNext)}<br>Common mistake: ${esc(les.mistake)}`;
   const q=quizFor(e);
-  $("quiz").innerHTML=`<b>${q.question}</b>`+q.options.map(o=>`<button data-quiz="${o.id}" style="text-align:left">${o.label}</button>`).join("");
+  $("quiz").innerHTML=`<b>${esc(q.question)}</b>`+q.options.map(o=>`<button data-quiz="${esc(o.id)}" style="text-align:left">${esc(o.label)}</button>`).join("");
   document.querySelectorAll("[data-quiz]").forEach(b=>b.addEventListener("click",()=>{const g=gradeQuiz(e,b.dataset.quiz);
     $("quizOut").textContent=(g.correct?"✅ Correct. ":"❌ Not quite. ")+g.explanation+"\nAvoid: "+g.mistakeToAvoid;}));
   if($("voice").checked && window.speechSynthesis){speechSynthesis.cancel();
     speechSynthesis.speak(new SpeechSynthesisUtterance(`Round ${e.round}. ${e.name}. Verdict ${e.verdict}. Confidence ${e.confidence} percent. Containment: ${e.containment}`));}
   $("redMove").textContent = e.name;
   $("redText").textContent = e.red;
-  $("redPills").innerHTML = `<span class="pill">${e.tactic}</span><span class="pill">${e.technique}</span><span class="pill">stealth ${e.stealth}</span><span class="pill">impact ${e.impact}</span>`;
+  $("redPills").innerHTML = `<span class="pill">${esc(e.tactic)}</span><span class="pill">${esc(e.technique)}</span><span class="pill">stealth ${esc(e.stealth)}</span><span class="pill">impact ${esc(e.impact)}</span>`;
   $("adapt").textContent = e.redAdaptation;
   $("telemetry").textContent = e.telemetry;
   $("verdict").textContent = e.verdict; $("verdict").className = "verdict " + e.verdict;
