@@ -432,6 +432,9 @@ export function validateCommunityScenario(obj) {
     if (!(r.stealth >= 0 && r.stealth <= 100 && r.impact >= 0 && r.impact <= 100)) errors.push(`round ${i + 1}: stealth/impact 0-100`);
     if (!r.sigma || !r.sigma.logsource || !r.sigma.selection) errors.push(`round ${i + 1}: sigma required`);
   }
+  const textFields = [obj.name, obj.tagline, obj.asset,
+    ...(Array.isArray(obj.rounds) ? obj.rounds.flatMap(r => [r && r.tactic, r && r.name, r && r.red, r && r.telemetry, r && r.blue, r && r.containment]) : [])];
+  if (textFields.some(v => typeof v === "string" && /[<>]/.test(v))) errors.push("text fields may not contain < or >");
   const text = JSON.stringify(obj);
   if (/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/.test(text.replaceAll("192.0.2.", "").replaceAll("198.51.100.", "").replaceAll("203.0.113.", "")))
     errors.push("only documentation IP ranges allowed");
