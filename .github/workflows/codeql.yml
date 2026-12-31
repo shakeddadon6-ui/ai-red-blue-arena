@@ -1,4 +1,4 @@
-name: CodeQL Python
+name: CodeQL javascript-typescript
 
 on:
   pull_request:
@@ -20,6 +20,6 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: github/codeql-action/init@v3
         with:
-          languages: python
+          languages: javascript-typescript
       - uses: github/codeql-action/autobuild@v3
       - uses: github/codeql-action/analyze@v3
