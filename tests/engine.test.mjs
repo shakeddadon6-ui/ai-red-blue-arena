@@ -206,3 +206,39 @@ test("mobile hero regression: compact header so the game is above the fold", () 
   assert.ok(media.includes("-webkit-line-clamp:3"), "intro text clamped to 3 lines");
   assert.ok(media.includes("font-size:clamp(24px,7vw,34px)"), "smaller mobile title");
 });
+
+import { escapeHtml } from "../src/engine.js";
+
+test("community export/import round trip preserves all built-in scenarios", () => {
+  for (const scenario of Object.values(SCENARIOS)) {
+    const copy = JSON.parse(JSON.stringify(scenario));
+    const result = validateCommunityScenario(copy);
+    assert.equal(result.ok, true, `${scenario.id}: ${result.errors.join("; ")}`);
+  }
+});
+
+test("community scenario validation rejects non-string fields and malformed rounds", () => {
+  const copy = () => JSON.parse(JSON.stringify(SCENARIOS.phishing));
+  for (const value of [[], {}, 1, true, null]) {
+    const scenario = copy(); scenario.rounds[0].containment = value;
+    assert.equal(validateCommunityScenario(scenario).ok, false);
+  }
+  const nullRound = copy(); nullRound.rounds[0] = null;
+  assert.equal(validateCommunityScenario(nullRound).ok, false);
+  const coerced = copy(); coerced.rounds[0].impact = "25";
+  assert.equal(validateCommunityScenario(coerced).ok, false);
+});
+
+test("plain punctuation round-trips and HTML text/attribute encoding is independent of validator", () => {
+  const scenario = JSON.parse(JSON.stringify(SCENARIOS.phishing));
+  const plain = 'A -> B & "C" <label>';
+  scenario.rounds[0].containment = plain;
+  assert.equal(validateCommunityScenario(scenario).ok, true);
+  assert.equal(escapeHtml(plain), 'A -&gt; B &amp; &quot;C&quot; &lt;label&gt;');
+  assert.equal(escapeHtml(["<label>"]), "&lt;label&gt;");
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.ok(html.includes("escapeHtml as esc"));
+  for (const expected of ["esc(c.id)", "esc(c.label)", "esc(ev.name)", "esc(ev.tactic)", "esc(q.question)", "esc(o)"]) {
+    assert.ok(html.split("\n").some(line => line.includes("innerHTML") && line.includes(expected)), expected);
+  }
+});

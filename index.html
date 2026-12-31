@@ -144,7 +144,7 @@ textarea{width:100%;background:#070b18;color:var(--text);border:1px solid var(--
   Indicators use documentation ranges. Built by Shaked Dadon · Information Systems · SOC &amp; AI Automation.
 </footer>
 <script type="module">
-import { randomSeed, runMatchWithDifficulty, incidentReport, benchmark, coverageMatrix, stixBundle, sigmaPack, analystChoices, scoreAnalystDecision, coachDebrief, whatIfContainedAt, navigatorLayer, SCENARIOS, lessonFor, quizFor, gradeQuiz, analystRank, leaderboardEntry, sortLeaderboard, dailyChallenge, recruiterReport, parseWazuhAlerts, wazuhRuleXml, twoPlayerRound, validateCommunityScenario, importCommunityScenario, tier2Investigation, scoreTier2, UPGRADES, runCampaign, tuningLab, shareCode, parseShareCode } from "./src/engine.js";
+import { randomSeed, runMatchWithDifficulty, incidentReport, benchmark, coverageMatrix, stixBundle, sigmaPack, analystChoices, scoreAnalystDecision, coachDebrief, whatIfContainedAt, navigatorLayer, SCENARIOS, lessonFor, quizFor, gradeQuiz, analystRank, leaderboardEntry, sortLeaderboard, dailyChallenge, recruiterReport, parseWazuhAlerts, wazuhRuleXml, twoPlayerRound, validateCommunityScenario, importCommunityScenario, escapeHtml as esc, tier2Investigation, scoreTier2, UPGRADES, runCampaign, tuningLab, shareCode, parseShareCode } from "./src/engine.js";
 const $ = (id) => document.getElementById(id);
 let match = null, idx = -1, timer = null, decisions = [];
 
@@ -181,16 +181,16 @@ function show(i) {
   $("battleRed").style.width=(e.redScore/tot*100)+"%"; $("battleBlue").style.width=(e.blueScore/tot*100)+"%";
   document.querySelectorAll(".arena .card").forEach(c=>{c.classList.remove("pop"); void c.offsetWidth; c.classList.add("pop");});
   const les=lessonFor(e);
-  $("lesson").innerHTML=`<b>${e.technique} ${e.name}</b><br>Why it matters: ${les.why}<br>Check next: ${les.checkNext}<br>Common mistake: ${les.mistake}`;
+  $("lesson").innerHTML=`<b>${esc(e.technique)} ${esc(e.name)}</b><br>Why it matters: ${esc(les.why)}<br>Check next: ${esc(les.checkNext)}<br>Common mistake: ${esc(les.mistake)}`;
   const q=quizFor(e);
-  $("quiz").innerHTML=`<b>${q.question}</b>`+q.options.map(o=>`<button data-quiz="${o.id}" style="text-align:left">${o.label}</button>`).join("");
+  $("quiz").innerHTML=`<b>${esc(q.question)}</b>`+q.options.map(o=>`<button data-quiz="${esc(o.id)}" style="text-align:left">${esc(o.label)}</button>`).join("");
   document.querySelectorAll("[data-quiz]").forEach(b=>b.addEventListener("click",()=>{const g=gradeQuiz(e,b.dataset.quiz);
     $("quizOut").textContent=(g.correct?"✅ Correct. ":"❌ Not quite. ")+g.explanation+"\nAvoid: "+g.mistakeToAvoid;}));
   if($("voice").checked && window.speechSynthesis){speechSynthesis.cancel();
     speechSynthesis.speak(new SpeechSynthesisUtterance(`Round ${e.round}. ${e.name}. Verdict ${e.verdict}. Confidence ${e.confidence} percent. Containment: ${e.containment}`));}
   $("redMove").textContent = e.name;
   $("redText").textContent = e.red;
-  $("redPills").innerHTML = `<span class="pill">${e.tactic}</span><span class="pill">${e.technique}</span><span class="pill">stealth ${e.stealth}</span><span class="pill">impact ${e.impact}</span>`;
+  $("redPills").innerHTML = `<span class="pill">${esc(e.tactic)}</span><span class="pill">${esc(e.technique)}</span><span class="pill">stealth ${esc(e.stealth)}</span><span class="pill">impact ${esc(e.impact)}</span>`;
   $("adapt").textContent = e.redAdaptation;
   $("telemetry").textContent = e.telemetry;
   $("verdict").textContent = e.verdict; $("verdict").className = "verdict " + e.verdict;
@@ -199,7 +199,7 @@ function show(i) {
   $("blueText").textContent = e.blue;
   $("containment").textContent = e.containment;
   $("sigma").textContent = e.sigmaYaml;
-  $("choices").innerHTML = analystChoices(e).map(c=>`<button data-choice="${c.id}" style="text-align:left">${c.label}</button>`).join("");
+  $("choices").innerHTML = analystChoices(e).map(c=>`<button data-choice="${esc(c.id)}" style="text-align:left">${esc(c.label)}</button>`).join("");
   document.querySelectorAll("[data-choice]").forEach(b=>b.addEventListener("click",()=>{
     const s=scoreAnalystDecision(e,b.dataset.choice);
     decisions=decisions.filter(d=>d.round!==e.round); decisions.push({round:e.round,choiceId:b.dataset.choice});
@@ -211,7 +211,7 @@ function show(i) {
     n.classList.toggle("defended", n.dataset.node === e.node && e.contained);
   });
   document.querySelectorAll(".event").forEach((el, j) => { el.classList.toggle("active", j === i);
-    if (j <= i) { const ev=match.events[j]; el.innerHTML=`<span>Round ${ev.round}</span><span><b>${ev.technique}</b> ${ev.name}<br><span class="muted">${ev.tactic}</span></span><b class="${ev.verdict}">${ev.verdict}</b>`; } });
+    if (j <= i) { const ev=match.events[j]; el.innerHTML=`<span>Round ${esc(ev.round)}</span><span><b>${esc(ev.technique)}</b> ${esc(ev.name)}<br><span class="muted">${esc(ev.tactic)}</span></span><b class="${esc(ev.verdict)}">${esc(ev.verdict)}</b>`; } });
   if (i === match.events.length - 1) {
     renderTier2();
     $("report").textContent = incidentReport(match);
@@ -240,7 +240,7 @@ $("exportStix").addEventListener("click",()=>download("arena-stix.json",JSON.str
 $("exportSigma").addEventListener("click",()=>download("arena-sigma-pack.yml",sigmaPack($("scenario").value),"text/yaml"));
 $("exportNav").addEventListener("click",()=>download("arena-navigator-layer.json",JSON.stringify(navigatorLayer(match),null,2),"application/json"));
 $("coverage").textContent=Object.entries(coverageMatrix()).map(([t,items])=>`${t}: ${items.map(i=>i.technique).join(", ")}`).join("\n");
-$("mitreGrid").innerHTML=Object.values(SCENARIOS).flatMap(sc=>sc.rounds.map(r=>`<button data-tech="${r.technique}" data-sc="${sc.id}">${r.technique}</button>`)).join("");
+$("mitreGrid").innerHTML=Object.values(SCENARIOS).flatMap(sc=>sc.rounds.map(r=>`<button data-tech="${esc(r.technique)}" data-sc="${esc(sc.id)}">${esc(r.technique)}</button>`)).join("");
 document.querySelectorAll("[data-tech]").forEach(b=>b.addEventListener("click",()=>{
   const sc=SCENARIOS[b.dataset.sc]; const r=sc.rounds.find(x=>x.technique===b.dataset.tech);
   $("mitreOut").textContent=`${r.technique} ${r.name}\nTactic: ${r.tactic} · Scenario: ${sc.name}\nRed: ${r.red}\nTelemetry: ${r.telemetry}\nBlue: ${r.blue}\nContainment: ${r.containment}\nLesson: ${lessonFor(r).why}`;}));
@@ -261,7 +261,7 @@ function resetTier2(){const box=$("tier2");box.innerHTML="";box.hidden=true;
   $("tier2Locked").hidden=false;$("scoreTier2").disabled=true;
   $("tier2Out").textContent="Finish a match, then investigate like Tier-2.";}
 function renderTier2(){const inv=tier2Investigation(match);
-  $("tier2").innerHTML=inv.questions.map((q,qi)=>`<div><b>${q.question}</b><br>`+q.options.map((o,oi)=>`<label style="display:block"><input type="radio" name="t2-${qi}" value="${oi}"> ${o}</label>`).join("")+"</div>").join("");
+  $("tier2").innerHTML=inv.questions.map((q,qi)=>`<div><b>${esc(q.question)}</b><br>`+q.options.map((o,oi)=>`<label style="display:block"><input type="radio" name="t2-${qi}" value="${oi}"> ${esc(o)}</label>`).join("")+"</div>").join("");
   $("tier2").hidden=false;$("tier2Locked").hidden=true;$("scoreTier2").disabled=false;}
 $("scoreTier2").addEventListener("click",()=>{if(idx<match.events.length-1){$("tier2Out").textContent="Locked — finish the match first.";return;}const ans=[0,1,2,3].map(i=>{const el=document.querySelector(`input[name="t2-${i}"]:checked`);return el?Number(el.value):-1;});
   const r=scoreTier2(match,ans); $("tier2Out").textContent=`${r.correct}/${r.total} correct · score ${r.score}/100\n${r.verdict}`;});
