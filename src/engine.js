@@ -420,21 +420,29 @@ export function twoPlayerRound(event, redChoice, blueChoiceId) {
     winner: bluePoints >= redPoints ? "BLUE" : "RED", coach: blue.coach };
 }
 // Community scenarios: validated import, simulation-only fields.
+// Encode plain text for HTML text and quoted attribute contexts, independently
+// of input validation. Community descriptions may contain punctuation.
+export const escapeHtml = (value) => String(value).replace(/[&<>"']/g, c =>
+  ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[c]));
+
 export function validateCommunityScenario(obj) {
   const errors = [];
-  if (!obj || typeof obj !== "object") return { ok: false, errors: ["not an object"] };
-  if (!/^[a-z0-9-]{3,32}$/.test(obj.id || "")) errors.push("id must be slug 3-32 chars");
-  if (!obj.name || !obj.tagline || !obj.asset) errors.push("name/tagline/asset required");
+  const record = v => !!v && typeof v === "object" && !Array.isArray(v);
+  const textField = v => typeof v === "string" && v.trim().length > 0;
+  const numberField = v => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 100;
+  if (!record(obj)) return { ok: false, errors: ["not an object"] };
+  if (typeof obj.id !== "string" || !/^[a-z0-9-]{3,32}$/.test(obj.id)) errors.push("id must be slug 3-32 chars");
+  if (![obj.name, obj.tagline, obj.asset].every(textField)) errors.push("name/tagline/asset must be nonempty strings");
   if (!Array.isArray(obj.rounds) || obj.rounds.length !== 8) errors.push("exactly 8 rounds required");
   else for (const [i, r] of obj.rounds.entries()) {
-    if (!/^T\d{4}(\.\d{3})?$/.test(r.technique || "")) errors.push(`round ${i + 1}: bad technique id`);
-    if (!r.tactic || !r.name || !r.red || !r.telemetry || !r.blue || !r.containment) errors.push(`round ${i + 1}: missing text fields`);
-    if (!(r.stealth >= 0 && r.stealth <= 100 && r.impact >= 0 && r.impact <= 100)) errors.push(`round ${i + 1}: stealth/impact 0-100`);
-    if (!r.sigma || !r.sigma.logsource || !r.sigma.selection) errors.push(`round ${i + 1}: sigma required`);
+    if (!record(r)) { errors.push(`round ${i + 1}: not an object`); continue; }
+    if (typeof r.technique !== "string" || !/^T\d{4}(\.\d{3})?$/.test(r.technique)) errors.push(`round ${i + 1}: bad technique id`);
+    if (![r.tactic, r.name, r.red, r.telemetry, r.blue, r.containment].every(textField)) errors.push(`round ${i + 1}: text fields must be nonempty strings`);
+    if (!numberField(r.stealth) || !numberField(r.impact)) errors.push(`round ${i + 1}: stealth/impact 0-100`);
+    if (!record(r.sigma) || !textField(r.sigma.logsource) || !record(r.sigma.selection)) errors.push(`round ${i + 1}: sigma required`);
   }
-  const textFields = [obj.name, obj.tagline, obj.asset,
-    ...(Array.isArray(obj.rounds) ? obj.rounds.flatMap(r => [r && r.tactic, r && r.name, r && r.red, r && r.telemetry, r && r.blue, r && r.containment]) : [])];
-  if (textFields.some(v => typeof v === "string" && /[<>]/.test(v))) errors.push("text fields may not contain < or >");
+  // Imported text is rendered as text or escaped at every HTML sink. A character
+  // denylist here breaks valid export/import round trips (for example "->").
   const text = JSON.stringify(obj);
   if (/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/.test(text.replaceAll("192.0.2.", "").replaceAll("198.51.100.", "").replaceAll("203.0.113.", "")))
     errors.push("only documentation IP ranges allowed");
