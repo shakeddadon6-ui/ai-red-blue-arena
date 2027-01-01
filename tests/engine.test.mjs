@@ -242,3 +242,33 @@ test("plain punctuation round-trips and HTML text/attribute encoding is independ
     assert.ok(html.split("\n").some(line => line.includes("innerHTML") && line.includes(expected)), expected);
   }
 });
+
+test("Wazuh skips broken records and keeps subsequent alerts renderable", () => {
+  const alerts = [
+    null, [], {}, {rule: []}, {rule: {level: [10]}}, {rule: {level: 17}},
+    {rule: {level: "10", mitre: {id: "T1110"}}},
+    {rule: {level: 7, mitre: {id: ["T1059.001", null, {toString: 1}, "invalid"]}}},
+    {rule: {level: 2, description: {toString: 1}, id: [], mitre: {id: 123}},
+      agent: {name: {toString: 1}}}
+  ];
+  const rows = parseWazuhAlerts(alerts.map(a => JSON.stringify(a)).join("\n"));
+  assert.deepEqual(rows.map(r => r.verdict), ["CONTAINED", "DETECTED", "MISSED"]);
+  assert.deepEqual(rows.map(r => r.mitre.join(",")), ["T1110", "T1059.001", ""]);
+  assert.equal(rows[2].ruleId, null);
+  assert.equal(rows[2].description, "Wazuh alert");
+  assert.equal(rows[2].agent, "manager");
+});
+
+test("replay rejects inherited names, invalid seeds and impossible decisions", () => {
+  const encode = raw => Buffer.from(raw).toString("base64url");
+  for (const raw of ["constructor|42|", "__proto__|42|", "missing|42|", "phishing|1e999|",
+    "phishing||", "phishing|0|", "phishing|1000000|", "phishing|42|9:contain",
+    "phishing|42|1:contain,1:contain", "phishing|42|1:unknown", "phishing|42||extra"]) {
+    assert.throws(() => parseShareCode(encode(raw)), Error, raw);
+  }
+  for (const seed of [1, 999999]) {
+    const match = runMatch("phishing", seed);
+    const decisions = match.events.map(e => ({round: e.round, choiceId: analystChoices(e)[0].id}));
+    assert.deepEqual(parseShareCode(shareCode(match, decisions)), {scenario:"phishing", seed, decisions});
+  }
+});

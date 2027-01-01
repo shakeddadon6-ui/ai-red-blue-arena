@@ -290,8 +290,6 @@ $("communityExport").addEventListener("click",()=>{$("communityIn").value=JSON.s
 $("recruiter").addEventListener("click",()=>download("recruiter-report.md",recruiterReport(match,decisions),"text/markdown"));
 $("shareReplay").addEventListener("click",()=>{const url=location.origin+location.pathname+"#replay="+shareCode(match,decisions);
   navigator.clipboard.writeText(url); $("communityOut").textContent="Replay link copied: "+url;});
-if(location.hash.startsWith("#replay=")){try{const r=parseShareCode(location.hash.slice(8));
-  if(SCENARIOS[r.scenario]){$("scenario").value=r.scenario; $("seed").value=r.seed; build(); decisions=r.decisions;}}catch{}}
 $("copySigma").addEventListener("click", () => navigator.clipboard.writeText($("sigma").textContent));
 $("copyReport").addEventListener("click", () => navigator.clipboard.writeText($("report").textContent));
 $("downloadReport").addEventListener("click", () => {
@@ -299,7 +297,16 @@ $("downloadReport").addEventListener("click", () => {
   a.href = URL.createObjectURL(new Blob([$("report").textContent], { type: "text/markdown" }));
   a.download = "incident-report.md"; a.click(); URL.revokeObjectURL(a.href);
 });
-if (!location.hash.startsWith("#replay=")) $("seed").value = randomSeed();
+$("seed").value = randomSeed();
+if (location.hash.startsWith("#replay=")) {
+  try {
+    const replay = parseShareCode(location.hash.slice(8));
+    $("scenario").value = replay.scenario;
+    $("seed").value = replay.seed;
+  } catch {
+    $("communityOut").textContent = "Invalid or unavailable replay. Starting a new match.";
+  }
+}
 build();
 </script>
 </body>
