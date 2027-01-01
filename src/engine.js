@@ -395,13 +395,22 @@ export function parseWazuhAlerts(text) {
   const out = [];
   for (const line of String(text).split(/\n+/).map(s => s.trim()).filter(Boolean)) {
     let a; try { a = JSON.parse(line); } catch { continue; }
-    const rule = a.rule || {};
-    out.push({ ruleId: rule.id ?? null, level: rule.level ?? 0,
-      description: rule.description || "Wazuh alert",
-      mitre: (rule.mitre && rule.mitre.id) || [],
-      agent: (a.agent && a.agent.name) || "manager",
-      timestamp: a.timestamp || null,
-      verdict: (rule.level ?? 0) >= 10 ? "CONTAINED" : (rule.level ?? 0) >= 7 ? "DETECTED" : "MISSED" });
+    const rule = a?.rule;
+    if (!rule || typeof rule !== "object" || Array.isArray(rule)) continue;
+    const level = typeof rule.level === "string" && /^\d{1,2}$/.test(rule.level)
+      ? Number(rule.level) : rule.level;
+    if (!Number.isInteger(level) || level < 0 || level > 16) continue;
+    const ids = rule.mitre?.id;
+    const mitre = (Array.isArray(ids) ? ids : [ids])
+      .filter(id => typeof id === "string" && /^T\d{4}(?:\.\d{3})?$/.test(id));
+    out.push({
+      ruleId: typeof rule.id === "string" || Number.isSafeInteger(rule.id) ? rule.id : null,
+      level, mitre,
+      description: typeof rule.description === "string" && rule.description || "Wazuh alert",
+      agent: typeof a.agent?.name === "string" && a.agent.name || "manager",
+      timestamp: typeof a.timestamp === "string" ? a.timestamp : null,
+      verdict: level >= 10 ? "CONTAINED" : level >= 7 ? "DETECTED" : "MISSED"
+    });
   }
   return out;
 }
@@ -528,8 +537,27 @@ export function shareCode(match, decisions = []) {
   return btoa(raw).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 }
 export function parseShareCode(code) {
-  const raw = atob(String(code).replaceAll("-", "+").replaceAll("_", "/"));
-  const [scenario, seed, dec] = raw.split("|");
-  return { scenario, seed: Number(seed),
-    decisions: dec ? dec.split(",").filter(Boolean).map(p => { const [r, c] = p.split(":"); return { round: Number(r), choiceId: c }; }) : [] };
+  // Eight decisions and a 32-character scenario slug fit within 256 encoded characters.
+  if (typeof code !== "string" || code.length > 256 || !/^[A-Za-z0-9_-]+$/.test(code)) {
+    throw new Error("Invalid replay code");
+  }
+  const fields = atob(code.replaceAll("-", "+").replaceAll("_", "/")).split("|");
+  const [scenario, seed, encoded] = fields;
+  if (fields.length !== 3 || !Object.hasOwn(SCENARIOS, scenario) || !/^[1-9]\d{0,5}$/.test(seed)) {
+    throw new Error("Invalid replay scenario or seed");
+  }
+  const seen = new Set();
+  const decisions = [];
+  for (const entry of encoded ? encoded.split(",") : []) {
+    const parts = /^([1-8]):([a-z-]+)$/.exec(entry);
+    if (!parts) throw new Error("Invalid replay decision");
+    const round = Number(parts[1]);
+    const choiceId = parts[2];
+    if (seen.has(round) || !analystChoices({round}).some(choice => choice.id === choiceId)) {
+      throw new Error("Invalid or duplicate replay choice");
+    }
+    seen.add(round);
+    decisions.push({round, choiceId});
+  }
+  return { scenario, seed: Number(seed), decisions };
 }

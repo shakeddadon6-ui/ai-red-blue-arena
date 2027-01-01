@@ -87,8 +87,8 @@ Companion projects: [AI SOC Triage Agent](https://github.com/shakeddadon6-ui/ai-
 - **Academy mode**: every round teaches why the technique matters, what to check next, the common mistake — plus a quiz.
 - **Animated battle momentum**, attack-surface pulse, analyst voice narration (Web Speech).
 - **Defense-budget campaign**: spend 100 credits on EDR / SIEM tuning / MFA / DLP / segmentation / AI guardrails and fight all five scenarios; grade from Resilient to Breached.
-- **Daily challenge** (same scenario+seed for everyone that day), **local leaderboard**, analyst XP ranks, **recruiter report** export, shareable replay links.
-- **Wazuh bridge**: paste real `alerts.json` lines and get arena verdicts; export a Wazuh local rule XML for any round.
+- **Daily challenge** (same scenario+seed for everyone that day), **local leaderboard**, analyst XP ranks, **recruiter report** export, shareable replay links. A replay loads a built-in scenario and seed with a fresh analyst score. Links do not carry custom scenario definitions or difficulty settings.
+- **Wazuh bridge**: paste `alerts.json` lines with rule levels 0–16 and get arena verdicts. Invalid records are skipped. MITRE technique IDs may be a string or a list. You can export a Wazuh local rule XML for any round.
 - **Two-player pass-and-play**: Red picks stealth/balanced/loud, Blue picks containment.
 - **Community scenarios**: export/import scenario JSON with strict validation (8 rounds, MITRE ids, documentation IPs only).
 - **Interactive MITRE grid**, **Tier-2 investigation** scoring, and a **detection tuning lab** measuring precision/recall/false-positives across thresholds.
